@@ -14,3 +14,4 @@ src/components/ui/switch.tsx
 src/components/ui/table.tsx
 src/lib/utils.ts
 src/components/ui/dialog.tsx
+src/components/ui/select.tsx
