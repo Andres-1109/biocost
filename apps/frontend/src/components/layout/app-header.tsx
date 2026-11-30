@@ -34,6 +34,7 @@ const NAV = [
   { href: "/cycles", label: "Ciclos" },
   { href: "/transactions", label: "Transacciones" },
   { href: "/inventory", label: "Inventario" },
+  { href: "/catalogs", label: "Catálogos" },
   { href: "/operators", label: "Operadores", adminOnly: true },
 ];
 
