@@ -4,10 +4,12 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { EncryptionModule } from './common/encryption/encryption.module.js';
 import { envValidationSchema } from './config/env.validation.js';
 import { typeOrmConfigFactory } from './config/typeorm.config.js';
+import { AuthModule } from './modules/auth/auth.module.js';
 import { AuditLogModule } from './modules/audit-log/audit-log.module.js';
 import { EmailModule } from './modules/email/email.module.js';
 import { FileStorageModule } from './modules/file-storage/file-storage.module.js';
 import { HealthModule } from './modules/health/health.module.js';
+import { MembershipsModule } from './modules/memberships/memberships.module.js';
 
 @Module({
   imports: [
@@ -23,6 +25,8 @@ import { HealthModule } from './modules/health/health.module.js';
     AuditLogModule,
     EmailModule,
     FileStorageModule,
+    AuthModule,
+    MembershipsModule,
     HealthModule,
   ],
 })

@@ -128,6 +128,76 @@ npm run migration:run -w backend      # also runs automatically on app boot
 npm run migration:revert -w backend
 ```
 
+## Stage 3 — Auth & Multi-Tenancy (HU-01 to HU-08)
+
+### Branch (from develop)
+```
+git checkout develop
+git pull origin develop
+git checkout -b feat/stage-3-auth-multitenancy
+```
+
+### Commits
+```
+git add apps/backend/src/modules/users apps/backend/src/modules/companies apps/backend/src/modules/memberships/entities apps/backend/src/modules/auth/entities apps/backend/src/database/migrations
+git commit -m "feat: add User, Company, Membership, RefreshToken entities"
+
+git add apps/backend/src/common/auth apps/backend/src/common/decorators apps/backend/src/common/guards apps/backend/src/modules/health
+git commit -m "feat: add membership-scoped guards and custom decorators"
+
+git add apps/backend/src/modules/auth apps/backend/src/common/utils apps/backend/src/app.setup.ts apps/backend/src/main.ts apps/backend/package.json package-lock.json
+git commit -m "feat: implement register, login with rate limiting, membership selection, refresh rotation, and password flows"
+
+git add apps/backend/src/modules/memberships apps/backend/src/app.module.ts
+git commit -m "feat: implement membership creation, deactivation, and dashboard access toggle"
+
+git add apps/backend/test apps/backend/vitest.config.e2e.ts
+git commit -m "test: add auth and multi-tenancy e2e suite on an isolated database"
+
+git add apps/frontend/package.json apps/frontend/.prettierrc apps/frontend/.prettierignore apps/frontend/src/lib apps/frontend/src/components/auth apps/frontend/src/components/providers.tsx apps/frontend/src/components/ui/form-field.tsx apps/frontend/src/components/ui/alert.tsx apps/frontend/src/components/ui/badge.tsx apps/frontend/src/components/ui/sonner.tsx apps/frontend/src/app/layout.tsx "apps/frontend/src/app/(auth)"
+git commit -m "feat: add login, register, and membership selector screens"
+
+git add apps/frontend/src/components/layout apps/frontend/src/components/ui/dropdown-menu.tsx apps/frontend/src/components/ui/separator.tsx "apps/frontend/src/app/(app)/layout.tsx" "apps/frontend/src/app/(app)/settings"
+git commit -m "feat: add authenticated layout with company switcher"
+
+git add "apps/frontend/src/app/(app)/operators" apps/frontend/src/components/ui
+git commit -m "feat: add operator management screen"
+
+git add GIT_GUIDE.md
+git commit -m "docs: update git guide for stage 3"
+```
+
+### Verification (done before merging)
+- Backend e2e against an isolated `biocost_test` database (recreated and
+  migrated on every run): register, duplicate email, multi-membership login,
+  selection token, scoped token claims, protected routes (401), cross-company
+  rejection (403 when another companyId is named, 404 for another company's
+  ids), role restriction, company switch re-scoping, refresh rotation and
+  replay rejection, deactivation revoking sessions + audit trail, rate limit
+  (6th login after 5 failures -> 429), forgot/reset (one-time, newest link
+  only, 3 requests / 15 min), change password revoking other sessions, logout.
+- Browser run (real Chrome) of the same flows through the UI.
+
+### Push
+```
+git push -u origin feat/stage-3-auth-multitenancy
+```
+
+### Merge into develop, then delete the branch
+```
+gh pr create --base develop --head feat/stage-3-auth-multitenancy
+gh pr merge --merge
+git checkout develop
+git pull origin develop
+git push origin --delete feat/stage-3-auth-multitenancy
+git branch -d feat/stage-3-auth-multitenancy
+```
+
+### E2E tests (from this stage on)
+```
+npm run test:e2e -w backend   # needs the docker-compose Postgres running
+```
+
 ## Final release — develop → main
 Only after Stage 12, with everything tested:
 ```
