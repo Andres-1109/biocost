@@ -31,11 +31,11 @@ export const envValidationSchema = Joi.object({
       parseEncryptionKey(value);
       return value;
     }, '32-byte AES key'),
-  CLOUDFLARE_R2_ACCOUNT_ID: requiredInProduction,
-  CLOUDFLARE_R2_ACCESS_KEY_ID: requiredInProduction,
-  CLOUDFLARE_R2_SECRET_ACCESS_KEY: requiredInProduction,
-  CLOUDFLARE_R2_BUCKET_NAME: requiredInProduction,
-  CLOUDFLARE_R2_PUBLIC_URL: requiredInProduction,
+  STORAGE_ENDPOINT: requiredInProduction,
+  STORAGE_REGION: requiredInProduction,
+  STORAGE_BUCKET_NAME: requiredInProduction,
+  STORAGE_ACCESS_KEY_ID: requiredInProduction,
+  STORAGE_SECRET_ACCESS_KEY: requiredInProduction,
   RESEND_API_KEY: requiredInProduction,
   EMAIL_FROM: Joi.string().default('Biocost <onboarding@resend.dev>'),
   FRONTEND_URL: Joi.string().uri().default('http://localhost:3000'),

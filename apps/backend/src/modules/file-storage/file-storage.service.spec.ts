@@ -6,19 +6,19 @@ import { ConfigService } from '@nestjs/config';
 import { FileStorageService } from './file-storage.service.js';
 import { UploadPurpose } from './upload-purposes.js';
 
-const r2Env = {
-  CLOUDFLARE_R2_ACCOUNT_ID: 'acc123',
-  CLOUDFLARE_R2_ACCESS_KEY_ID: 'AKIAFAKE',
-  CLOUDFLARE_R2_SECRET_ACCESS_KEY: 'secretfake',
-  CLOUDFLARE_R2_BUCKET_NAME: 'biocost',
-  CLOUDFLARE_R2_PUBLIC_URL: 'https://files.biocost.test/',
+const storageEnv = {
+  STORAGE_ENDPOINT: 'https://s3.us-east-005.backblazeb2.com',
+  STORAGE_REGION: 'us-east-005',
+  STORAGE_ACCESS_KEY_ID: 'keyidfake',
+  STORAGE_SECRET_ACCESS_KEY: 'secretfake',
+  STORAGE_BUCKET_NAME: 'biocost-storage',
 };
 
 const makeService = (env: Record<string, string>) =>
   new FileStorageService(new ConfigService(env));
 
 describe('FileStorageService', () => {
-  const service = makeService(r2Env);
+  const service = makeService(storageEnv);
 
   it('presigns a PUT with content-type and content-length signed', async () => {
     const result = await service.createPresignedUpload({
@@ -29,16 +29,33 @@ describe('FileStorageService', () => {
 
     expect(result.key).toMatch(/^invoices\/\d{4}\/\d{2}\/[0-9a-f-]{36}\.pdf$/);
     const url = new URL(result.uploadUrl);
-    expect(url.host).toBe('biocost.acc123.r2.cloudflarestorage.com');
+    expect(url.host).toBe('biocost-storage.s3.us-east-005.backblazeb2.com');
     expect(url.searchParams.get('X-Amz-Expires')).toBe('300');
-    expect(url.searchParams.get('X-Amz-SignedHeaders')).toContain(
-      'content-length',
-    );
-    expect(url.searchParams.get('X-Amz-SignedHeaders')).toContain(
-      'content-type',
-    );
-    expect(result.publicUrl).toBe(`https://files.biocost.test/${result.key}`);
+    const signed = url.searchParams.get('X-Amz-SignedHeaders');
+    expect(signed).toContain('content-length');
+    expect(signed).toContain('content-type');
+    // No SDK checksum params the browser could not reproduce.
+    expect(url.search).not.toMatch(/checksum/i);
     expect(result.headers).toEqual({ 'Content-Type': 'application/pdf' });
+  });
+
+  it('returns a presigned GET preview, never a public URL', async () => {
+    const { key, previewUrl } = await service.createPresignedUpload({
+      purpose: UploadPurpose.COMPANY_LOGO,
+      contentType: 'image/png',
+      size: 10,
+    });
+    const url = new URL(previewUrl);
+    expect(url.pathname).toBe(`/${key}`);
+    expect(url.searchParams.get('X-Amz-Signature')).toBeTruthy();
+    expect(url.searchParams.get('X-Amz-Expires')).toBe('600');
+  });
+
+  it('resolves optional keys to signed URLs and passes null through', async () => {
+    await expect(service.resolveDownloadUrl(null)).resolves.toBeNull();
+    await expect(
+      service.resolveDownloadUrl('invoices/2026/11/x.pdf'),
+    ).resolves.toContain('X-Amz-Signature=');
   });
 
   it('rejects a disallowed content type for the purpose', async () => {
@@ -61,17 +78,23 @@ describe('FileStorageService', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
-  it('only recognizes URLs under its own public base', () => {
-    expect(service.isStoredFileUrl('https://files.biocost.test/a/b.png')).toBe(
-      true,
-    );
-    expect(service.isStoredFileUrl('https://evil.test/a.png')).toBe(false);
+  it('only accepts keys it could have issued for the purpose', async () => {
+    const { key } = await service.createPresignedUpload({
+      purpose: UploadPurpose.INVOICE,
+      contentType: 'image/jpeg',
+      size: 10,
+    });
+    expect(service.isValidKey(key, UploadPurpose.INVOICE)).toBe(true);
+    expect(service.isValidKey(key, UploadPurpose.COMPANY_LOGO)).toBe(false);
     expect(
-      service.isStoredFileUrl('https://files.biocost.test.evil.test/a.png'),
+      service.isValidKey('invoices/../secrets.pdf', UploadPurpose.INVOICE),
+    ).toBe(false);
+    expect(
+      service.isValidKey('https://evil.test/a.pdf', UploadPurpose.INVOICE),
     ).toBe(false);
   });
 
-  it('returns 503 when R2 is not configured', async () => {
+  it('returns 503 when storage is not configured', async () => {
     const unconfigured = makeService({});
     await expect(
       unconfigured.createPresignedUpload({
@@ -80,6 +103,5 @@ describe('FileStorageService', () => {
         size: 10,
       }),
     ).rejects.toBeInstanceOf(ServiceUnavailableException);
-    expect(unconfigured.isStoredFileUrl('https://x.test/a.png')).toBe(false);
   });
 });

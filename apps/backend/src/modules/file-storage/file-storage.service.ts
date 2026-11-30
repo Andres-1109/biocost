@@ -5,90 +5,108 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import {
+  GetObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { UPLOAD_RULES, UploadPurpose } from './upload-purposes.js';
 
-export const PRESIGNED_URL_TTL_SECONDS = 300;
+export const UPLOAD_URL_TTL_SECONDS = 300;
+export const DOWNLOAD_URL_TTL_SECONDS = 600;
 
 export interface PresignedUpload {
   uploadUrl: string;
+  /** Storage key: the only value the caller should persist. */
   key: string;
-  publicUrl: string;
+  /** Short-lived signed GET URL, so the client can preview right away. */
+  previewUrl: string;
   /** Headers the client must send unchanged with the PUT request. */
   headers: Record<string, string>;
   expiresIn: number;
 }
 
+/**
+ * Private S3-compatible bucket (Backblaze B2 today). Nothing is public: the
+ * database stores object keys, and every read goes through a short-lived
+ * presigned GET URL (INSTRUCTIONS.md Section 5, "File storage access").
+ */
 @Injectable()
 export class FileStorageService {
   private readonly client: S3Client | null;
   private readonly bucket: string;
-  private readonly publicBaseUrl: string;
 
   constructor(config: ConfigService) {
-    const accountId = config.get<string>('CLOUDFLARE_R2_ACCOUNT_ID');
-    const accessKeyId = config.get<string>('CLOUDFLARE_R2_ACCESS_KEY_ID');
-    const secretAccessKey = config.get<string>(
-      'CLOUDFLARE_R2_SECRET_ACCESS_KEY',
-    );
-    this.bucket = config.get<string>('CLOUDFLARE_R2_BUCKET_NAME') ?? '';
-    this.publicBaseUrl = (
-      config.get<string>('CLOUDFLARE_R2_PUBLIC_URL') ?? ''
-    ).replace(/\/+$/, '');
+    const endpoint = config.get<string>('STORAGE_ENDPOINT');
+    const region = config.get<string>('STORAGE_REGION');
+    const accessKeyId = config.get<string>('STORAGE_ACCESS_KEY_ID');
+    const secretAccessKey = config.get<string>('STORAGE_SECRET_ACCESS_KEY');
+    this.bucket = config.get<string>('STORAGE_BUCKET_NAME') ?? '';
 
-    const configured =
-      accountId &&
-      accessKeyId &&
-      secretAccessKey &&
-      this.bucket &&
-      this.publicBaseUrl;
-
-    this.client = configured
-      ? new S3Client({
-          region: 'auto',
-          endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
-          credentials: { accessKeyId, secretAccessKey },
-        })
-      : null;
+    this.client =
+      endpoint && region && accessKeyId && secretAccessKey && this.bucket
+        ? new S3Client({
+            endpoint,
+            region,
+            credentials: { accessKeyId, secretAccessKey },
+            // Newer AWS SDKs add CRC32 checksum params to every request;
+            // non-AWS providers and browser PUTs to presigned URLs can't
+            // satisfy them, so only send checksums when an operation requires it.
+            requestChecksumCalculation: 'WHEN_REQUIRED',
+            responseChecksumValidation: 'WHEN_REQUIRED',
+          })
+        : null;
   }
 
   /**
    * Presigned PUT URL for `key`. Content-Type and Content-Length are part of
-   * the signature, so R2 rejects an upload of a different type or size.
+   * the signature, so the provider rejects an upload of another type or size.
    */
   async getUploadUrl(
     key: string,
     contentType: string,
     contentLength: number,
   ): Promise<string> {
-    const client = this.requireClient();
     const command = new PutObjectCommand({
       Bucket: this.bucket,
       Key: key,
       ContentType: contentType,
       ContentLength: contentLength,
     });
-    return getSignedUrl(client, command, {
-      expiresIn: PRESIGNED_URL_TTL_SECONDS,
+    return getSignedUrl(this.requireClient(), command, {
+      expiresIn: UPLOAD_URL_TTL_SECONDS,
       signableHeaders: new Set(['content-type', 'content-length']),
     });
   }
 
-  getPublicUrl(key: string): string {
-    return `${this.publicBaseUrl}/${key
-      .split('/')
-      .map(encodeURIComponent)
-      .join('/')}`;
+  /**
+   * Fresh presigned GET URL for a stored key. Resolve keys with this on every
+   * response that exposes a file; never persist or cache the result.
+   */
+  async getDownloadUrl(
+    key: string,
+    expiresIn = DOWNLOAD_URL_TTL_SECONDS,
+  ): Promise<string> {
+    const command = new GetObjectCommand({ Bucket: this.bucket, Key: key });
+    return getSignedUrl(this.requireClient(), command, { expiresIn });
+  }
+
+  /** Null-safe variant for optional fields such as logoUrl / facturaUrl. */
+  async resolveDownloadUrl(key: string | null | undefined) {
+    return key ? this.getDownloadUrl(key) : null;
   }
 
   /**
-   * True only for URLs this service handed out. Use it before persisting any
-   * client-supplied file URL (logoUrl, facturaUrl) so arbitrary links can't be
-   * stored.
+   * True only for keys shaped like the ones this service issues for
+   * `purpose`. Check client-supplied keys with it before persisting them.
    */
-  isStoredFileUrl(url: string): boolean {
-    return !!this.publicBaseUrl && url.startsWith(`${this.publicBaseUrl}/`);
+  isValidKey(key: string, purpose: UploadPurpose): boolean {
+    const rule = UPLOAD_RULES[purpose];
+    const extensions = [...new Set(Object.values(rule.contentTypes))].join('|');
+    return new RegExp(
+      `^${rule.folder}/\\d{4}/\\d{2}/[0-9a-f-]{36}\\.(${extensions})$`,
+    ).test(key);
   }
 
   /** Validates an upload request and returns everything the client needs. */
@@ -121,9 +139,9 @@ export class FileStorageService {
     return {
       uploadUrl: await this.getUploadUrl(key, input.contentType, input.size),
       key,
-      publicUrl: this.getPublicUrl(key),
+      previewUrl: await this.getDownloadUrl(key),
       headers: { 'Content-Type': input.contentType },
-      expiresIn: PRESIGNED_URL_TTL_SECONDS,
+      expiresIn: UPLOAD_URL_TTL_SECONDS,
     };
   }
 

@@ -16,7 +16,10 @@ import {
 
 interface FileUploadProps {
   purpose: UploadPurpose;
-  /** Currently stored file URL (e.g. an existing logo), for preview. */
+  /**
+   * Signed preview URL of the currently stored file (the API resolves stored
+   * keys into these), or null when there is none.
+   */
   value?: string | null;
   /** Called with the uploaded file, or null when the user removes it. */
   onChange: (file: UploadedFile | null) => void;
@@ -39,10 +42,17 @@ function uploadErrorMessage(error: unknown): string {
   return "No se pudo subir el archivo. Intenta de nuevo.";
 }
 
-const isImageUrl = (url: string) => /\.(png|jpe?g|webp)$/i.test(url);
+// Signed URLs carry a query string, so test the path only.
+function isImageUrl(url: string): boolean {
+  try {
+    return /\.(png|jpe?g|webp)$/i.test(new URL(url).pathname);
+  } catch {
+    return false;
+  }
+}
 
 /**
- * Generic upload field: presigned URL from the backend, direct PUT to R2,
+ * Generic upload field: presigned URL from the backend, direct PUT to storage,
  * progress and errors. Reused for company logos (Stage 4) and invoices (Stage 7).
  */
 export function FileUpload({
@@ -102,7 +112,7 @@ export function FileUpload({
       {value && !uploading ? (
         <div className="flex items-center gap-3 rounded-lg border bg-card p-2">
           {isImageUrl(value) ? (
-            // eslint-disable-next-line @next/next/no-img-element -- arbitrary R2 URL
+            // eslint-disable-next-line @next/next/no-img-element -- signed storage URL
             <img
               src={value}
               alt=""

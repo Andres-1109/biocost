@@ -30,14 +30,16 @@ export const UPLOAD_RULES: Record<UploadPurpose, UploadRule> = {
 export interface PresignedUpload {
   uploadUrl: string;
   key: string;
-  publicUrl: string;
+  previewUrl: string;
   headers: Record<string, string>;
   expiresIn: number;
 }
 
 export interface UploadedFile {
+  /** Storage key: the only value to persist (logoUrl, facturaUrl). */
   key: string;
-  url: string;
+  /** Short-lived signed URL for immediate preview; never persist it. */
+  previewUrl: string;
   name: string;
   contentType: string;
   size: number;
@@ -56,8 +58,8 @@ export function validateFile(file: File, purpose: UploadPurpose): string | null 
 }
 
 /**
- * Asks the backend for a presigned URL, then PUTs the file straight to R2.
- * Only the returned `url` should be persisted by the caller.
+ * Asks the backend for a presigned URL, then PUTs the file straight to storage.
+ * Only the returned `key` should be persisted (the bucket is private).
  */
 export async function uploadFile(
   file: File,
@@ -71,7 +73,7 @@ export async function uploadFile(
   );
   const presigned = data.data;
 
-  // Plain axios (not httpClient): R2 is a different origin, needs no cookies,
+  // Plain axios (not httpClient): storage is a different origin, needs no cookies,
   // and a retried PUT should be the caller's decision.
   await axios.put(presigned.uploadUrl, file, {
     headers: presigned.headers,
@@ -85,7 +87,7 @@ export async function uploadFile(
 
   return {
     key: presigned.key,
-    url: presigned.publicUrl,
+    previewUrl: presigned.previewUrl,
     name: file.name,
     contentType: file.type,
     size: file.size,
