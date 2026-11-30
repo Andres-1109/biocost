@@ -50,6 +50,62 @@ git checkout develop
 git pull origin develop
 ```
 
+## Stage 2 — Shared Infrastructure: Email, File Storage, Audit Log, Encryption
+
+### Branch (from develop)
+```
+git checkout develop
+git pull origin develop
+git checkout -b feat/stage-2-shared-infra
+```
+
+### Commits
+```
+git add apps/backend/package.json package-lock.json apps/backend/src/config/typeorm.config.ts apps/backend/src/database
+git commit -m "chore: add TypeORM migration tooling and stage 2 dependencies"
+
+git add apps/backend/src/common/encryption
+git commit -m "feat: add AES-256-GCM encryption utility"
+
+git add apps/backend/src/modules/audit-log
+git commit -m "feat: add audit log module"
+
+git add apps/backend/src/modules/email
+git commit -m "feat: add Resend email module"
+
+git add apps/backend/src/modules/file-storage
+git commit -m "feat: add Cloudflare R2 file storage module with presigned URLs"
+
+git add apps/backend/src/app.module.ts apps/backend/src/config/env.validation.ts apps/backend/.env.example
+git commit -m "feat: register shared infrastructure modules and validate their env"
+
+git add apps/frontend
+git commit -m "feat: add reusable frontend file upload component"
+
+git add GIT_GUIDE.md INSTRUCTIONS.md
+git commit -m "docs: update git guide for stage 2"
+```
+
+### Push
+```
+git push -u origin feat/stage-2-shared-infra
+```
+
+### Merge into develop
+```
+gh pr create --base develop --head feat/stage-2-shared-infra
+gh pr merge --merge
+git checkout develop
+git pull origin develop
+```
+
+### Migrations (from this stage on)
+```
+npm run migration:generate -w backend -- src/database/migrations/<Name>
+npm run migration:run -w backend      # also runs automatically on app boot
+npm run migration:revert -w backend
+```
+
 ## Final release — develop → main
 Only after Stage 12, with everything tested:
 ```

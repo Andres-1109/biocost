@@ -375,6 +375,7 @@ git pull origin main
 git merge develop
 git push origin main
 ```
+**Note:** since `develop` is pushed first, GitHub sets it as the repository's default branch. Once `main` is created at this final step, manually switch the repository's default branch to `main` in GitHub settings — it does not happen automatically.
 
 ---
 
