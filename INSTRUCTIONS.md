@@ -32,7 +32,7 @@ biocost/
 | Database | PostgreSQL | Local: Docker Compose. Production: Neon (serverless Postgres) |
 | Auth | JWT (access token, 15 min) + refresh token (7 days, httpOnly cookie + DB record for revocation) | |
 | Password hashing | bcrypt or argon2 | |
-| File storage | Cloudflare R2 (presigned URLs, client uploads directly, only the link is stored in DB) | |
+| File storage | Backblaze B2 via its S3-compatible API — private bucket; presigned PUT for uploads, presigned GET for reads; only the object key is stored in DB | Switched from Cloudflare R2 (R2 required a payment card). Endpoint/region are configurable, so any S3-compatible provider works |
 | Email | Resend | |
 | Frontend framework | Next.js | Deployed on Vercel |
 | PWA / offline | next-pwa or Workbox (Service Worker) + Dexie.js (IndexedDB wrapper) | |
@@ -67,7 +67,7 @@ apps/backend/src/
 │   ├── inventory/
 │   ├── dashboard/
 │   ├── audit-log/
-│   ├── file-storage/      # Cloudflare R2 presigned URL service, shared
+│   ├── file-storage/      # S3-compatible (Backblaze B2) presigned URL service, shared
 │   ├── email/              # Resend wrapper, shared
 │   └── sync/                # Offline sync queue validation endpoint
 ├── common/
@@ -221,6 +221,13 @@ The project's Render plan does not include Redis. Implement rate limiting using 
 ### Audit Log
 Every CREATE/UPDATE/DELETE on transactions, every manual inventory adjustment, and every membership deactivation writes to `AuditLog` with before/after values where applicable. Build this as a shared, injectable `AuditLogService` from early on — do not bolt it on at the end.
 
+### File storage access — private bucket, presigned reads (not a public bucket)
+**This supersedes any earlier assumption of a public bucket/public URL.** The object storage bucket (Cloudflare R2, Backblaze B2, or whichever S3-compatible provider ends up used) is **private**. There is no `*_PUBLIC_URL` env var and no permanently-public file URL.
+- Upload (already built in Stage 2): the backend issues a short-lived **presigned PUT URL**; the client uploads directly to it.
+- **Read (new requirement):** the backend also issues a short-lived **presigned GET URL** whenever a stored file needs to be shown (company logo, invoice attachment). The database only ever stores the object's storage **key/path** (e.g. `companies/{id}/logo.png`) — never a public URL — in fields like `Company.logoUrl` or `Transaction.facturaUrl` (the field names stay the same for continuity with the HU document, but they hold a key, not a public URL).
+- Any API response that includes a stored file reference must resolve that key into a fresh presigned GET URL (short expiry, e.g. 5–15 minutes) before returning it to the frontend — never return the raw key to the client, and never cache a resolved URL past its expiry.
+- This is the correct pattern regardless of provider, and avoids needing a public/paid bucket tier on providers (e.g. Backblaze B2) that require billing information to enable public bucket access.
+
 ---
 
 ## 6. HTTP Client Pattern (Frontend) — Cold Start Resilience
@@ -282,11 +289,13 @@ JWT_ACCESS_EXPIRES_IN=15m
 JWT_REFRESH_SECRET=change-this-other-secret
 JWT_REFRESH_EXPIRES_IN=7d
 ENCRYPTION_KEY=change-this-32-byte-key
-CLOUDFLARE_R2_ACCOUNT_ID=
-CLOUDFLARE_R2_ACCESS_KEY_ID=
-CLOUDFLARE_R2_SECRET_ACCESS_KEY=
-CLOUDFLARE_R2_BUCKET_NAME=
+STORAGE_ENDPOINT=https://s3.us-east-005.backblazeb2.com
+STORAGE_REGION=us-east-005
+STORAGE_BUCKET_NAME=biocost-storage
+STORAGE_ACCESS_KEY_ID=
+STORAGE_SECRET_ACCESS_KEY=
 RESEND_API_KEY=
+EMAIL_FROM=Biocost <onboarding@resend.dev>
 FRONTEND_URL=http://localhost:3000
 ```
 
@@ -324,7 +333,7 @@ Produce **two README files with the same substantive content**:
 - `README.md` — English, standard GitHub README conventions.
 - `README.es.md` — Spanish, for presentation to SENA instructors.
 
-Both must include: project description (framed as a real, potentially sellable solution for aquaculture producers, not just an academic exercise), the architecture section from Section 2 above (name it, list pros/cons, justify the choice), tech stack, prerequisites, local setup (Docker Compose), environment variables, how to run the seed, test credentials (`admin@demo.com` / `Demo1234`, `operador@demo.com` / `Demo1234`), deployment targets (Vercel / Render / Neon / Cloudflare R2 / Resend), and how to run tests.
+Both must include: project description (framed as a real, potentially sellable solution for aquaculture producers, not just an academic exercise), the architecture section from Section 2 above (name it, list pros/cons, justify the choice), tech stack, prerequisites, local setup (Docker Compose), environment variables, how to run the seed, test credentials (`admin@demo.com` / `Demo1234`, `operador@demo.com` / `Demo1234`), deployment targets (Vercel / Render / Neon / Backblaze B2 / Resend), and how to run tests.
 
 ---
 
