@@ -2,14 +2,18 @@ import axios, {
   AxiosError,
   AxiosInstance,
   InternalAxiosRequestConfig,
-} from 'axios';
+} from "axios";
+import { getAccessToken, setAccessToken } from "@/lib/auth/token-store";
 
 // Render's free tier sleeps after ~15 min idle; a cold start can take 30-60s.
 export const REQUEST_TIMEOUT_MS = 60_000;
 // Show a loading indicator only if a request outlives this threshold.
 export const SLOW_REQUEST_THRESHOLD_MS = 2_500;
 
-type RetryableConfig = InternalAxiosRequestConfig & { _retried?: boolean };
+type RetryableConfig = InternalAxiosRequestConfig & {
+  _retried?: boolean;
+  _authRetried?: boolean;
+};
 
 export interface ApiSuccess<T> {
   success: true;
@@ -77,8 +81,60 @@ export function hasPendingRequests(): boolean {
 
 function isRetryable(error: AxiosError): boolean {
   // Timeout or network failure only (no HTTP response received).
-  return !error.response && error.code !== 'ERR_CANCELED';
+  return !error.response && error.code !== "ERR_CANCELED";
 }
+
+// --- Session refresh ------------------------------------------------------
+
+/** Auth endpoints whose 401 means "bad credentials", not "token expired". */
+const NO_REFRESH_PATHS = [
+  "/auth/login",
+  "/auth/register",
+  "/auth/refresh",
+  "/auth/logout",
+  "/auth/select-membership",
+];
+
+type SessionListener = (session: unknown | null) => void;
+const sessionListeners = new Set<SessionListener>();
+
+/**
+ * Notified whenever the client refreshes the session on its own (new access
+ * token + membership) or the refresh fails (null). The AuthProvider listens.
+ */
+export function onSessionRefreshed(listener: SessionListener): () => void {
+  sessionListeners.add(listener);
+  return () => {
+    sessionListeners.delete(listener);
+  };
+}
+
+let refreshInFlight: Promise<string | null> | null = null;
+
+/**
+ * Exchanges the refresh cookie for a new access token. Concurrent callers
+ * share one request, since the server rotates (invalidates) the cookie.
+ */
+export function refreshSession(): Promise<string | null> {
+  refreshInFlight ??= httpClient
+    .post<ApiSuccess<{ accessToken: string }>>("/auth/refresh")
+    .then(({ data }) => {
+      setAccessToken(data.data.accessToken);
+      sessionListeners.forEach((listener) => listener(data.data));
+      return data.data.accessToken;
+    })
+    .catch(() => {
+      setAccessToken(null);
+      sessionListeners.forEach((listener) => listener(null));
+      return null;
+    })
+    .finally(() => {
+      refreshInFlight = null;
+    });
+  return refreshInFlight;
+}
+
+// --------------------------------------------------------------------------
 
 export function createHttpClient(baseURL?: string): AxiosInstance {
   const client = axios.create({
@@ -89,6 +145,10 @@ export function createHttpClient(baseURL?: string): AxiosInstance {
 
   client.interceptors.request.use((config) => {
     startTracking(config);
+    const token = getAccessToken();
+    if (token && !config.headers.Authorization) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
     return config;
   });
 
@@ -105,6 +165,24 @@ export function createHttpClient(baseURL?: string): AxiosInstance {
         config._retried = true;
         return client.request(config);
       }
+
+      // Expired access token: refresh once, then replay the request.
+      const isAuthPath = NO_REFRESH_PATHS.some((path) =>
+        config?.url?.startsWith(path),
+      );
+      if (
+        config &&
+        error.response?.status === 401 &&
+        !config._authRetried &&
+        !isAuthPath
+      ) {
+        config._authRetried = true;
+        const token = await refreshSession();
+        if (token) {
+          config.headers.Authorization = `Bearer ${token}`;
+          return client.request(config);
+        }
+      }
       throw error;
     },
   );
@@ -113,3 +191,18 @@ export function createHttpClient(baseURL?: string): AxiosInstance {
 }
 
 export const httpClient = createHttpClient();
+
+/** User-facing message from an API/network error. */
+export function getErrorMessage(
+  error: unknown,
+  fallback = "Ocurrió un error. Intenta de nuevo.",
+): string {
+  if (axios.isAxiosError(error)) {
+    const message = (error.response?.data as Partial<ApiError> | undefined)
+      ?.message;
+    if (message) return message;
+    if (!error.response)
+      return "Sin conexión con el servidor. Intenta de nuevo.";
+  }
+  return fallback;
+}
