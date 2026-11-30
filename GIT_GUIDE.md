@@ -2,32 +2,38 @@
 
 Remote: `https://github.com/Andres-1109/biocost`
 
+Branching model: feature branches (`feat/stage-N-*`) are created from `develop`
+and merged into `develop` via PR. `main` only receives `develop` once, after all
+12 stages are complete and tested (see "Final release" at the bottom).
+
 ## Stage 1 — Monorepo Scaffolding & Shared Infrastructure
 
-### Branch
+### Branch (from develop)
 ```
-git init
-git remote add origin https://github.com/Andres-1109/biocost.git
-git checkout -b feat/stage-1-monorepo-scaffolding
+# One-time bootstrap: develop did not exist, so it was created at the first
+# commit (docs) and pushed before the Stage 1 branch.
+git branch develop 7597c7b
+git push -u origin develop
+
+git checkout feat/stage-1-monorepo-scaffolding
+```
+For every later stage:
+```
+git checkout develop
+git pull origin develop
+git checkout -b feat/stage-N-short-name
 ```
 
 ### Commits
 ```
-git add package.json package-lock.json .gitignore .prettierrc apps/backend/package.json apps/backend/nest-cli.json apps/backend/tsconfig*.json apps/backend/vitest.config*.ts apps/backend/eslint.config.mjs apps/backend/.prettierrc apps/frontend
-git commit -m "chore: scaffold monorepo with backend and frontend apps"
-
-git add docker-compose.yml apps/backend/.env.example apps/backend/src/config apps/backend/src/database apps/backend/src/app.module.ts apps/backend/src/modules/health apps/backend/src/common/entities
-git commit -m "chore: configure TypeORM, Docker Compose, and environment variables"
-
-git add apps/backend/src/common/filters apps/backend/src/common/interceptors apps/backend/src/main.ts apps/backend/test
-git commit -m "feat: add global response interceptor and exception filter"
-
-git add apps/frontend/src/lib apps/frontend/.env.example
-git commit -m "feat: add shared frontend HTTP client with timeout and retry"
-
-# Brand identity addendum (INSTRUCTIONS.md Section 15)
-git add .
-git commit -m "feat: add Biocost visual identity (palette, fish spinner, bubble background, logo)"
+chore: scaffold monorepo with backend and frontend apps
+chore: configure TypeORM, Docker Compose, and environment variables
+feat: add global response interceptor and exception filter
+feat: add shared frontend HTTP client with timeout and retry
+feat: add Biocost visual identity (palette, fish spinner, bubble background, logo)
+feat: add shadcn/ui component library mapped to the Biocost palette
+chore: stop tracking generated AGENTS.md
+docs: update git flow to develop-based branching
 ```
 
 ### Push
@@ -35,9 +41,20 @@ git commit -m "feat: add Biocost visual identity (palette, fish spinner, bubble 
 git push -u origin feat/stage-1-monorepo-scaffolding
 ```
 
-### Merge to main
+### Merge into develop
 ```
-# Create PR on GitHub, then:
+# Create PR on GitHub targeting "develop" (NOT main), merge it, then:
+gh pr create --base develop --head feat/stage-1-monorepo-scaffolding
+gh pr merge --merge
+git checkout develop
+git pull origin develop
+```
+
+## Final release — develop → main
+Only after Stage 12, with everything tested:
+```
 git checkout main
 git pull origin main
+git merge develop
+git push origin main
 ```
