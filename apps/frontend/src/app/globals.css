@@ -1,0 +1,156 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Biocost brand tokens, extracted from the carved-wood sign
+ * (INSTRUCTIONS.md Section 15). Use these utilities (bg-sign-blue,
+ * text-fish-charcoal, ...) instead of hardcoded hex values.
+ * shadcn/ui's semantic tokens (primary, accent, ...) are mapped to this
+ * palette in :root below.
+ */
+@theme {
+  /* Sign-blue: the lettering itself */
+  --color-sign-blue: #4f9fd6;
+  --color-sign-blue-light: #5ca8de;
+
+  /* Carved highlight edge; use sparingly */
+  --color-ink: #f5f5f0;
+
+  /* Fish silver-gray body + charcoal detail */
+  --color-fish: #b9c2c6;
+  --color-fish-light: #d6dadc;
+  --color-fish-charcoal: #2e2e2e;
+  --color-fish-charcoal-soft: #3a3a3a;
+
+  /* Weathered wood: brand moments only (login hero band), never CRUD backgrounds */
+  --color-wood: #8c6b4a;
+  --color-wood-light: #a9825a;
+
+  /* Bubble motif only, never text or large fills */
+  --color-bubble: #dff0fa;
+
+  --animate-bubble-rise: bubble-rise var(--bubble-duration, 14s) linear infinite;
+
+  @keyframes bubble-rise {
+    0% {
+      transform: translateY(0) translateX(0);
+      opacity: 0;
+    }
+    10% {
+      opacity: var(--bubble-opacity, 0.5);
+    }
+    90% {
+      opacity: var(--bubble-opacity, 0.5);
+    }
+    100% {
+      transform: translateY(-110vh) translateX(var(--bubble-drift, 12px));
+      opacity: 0;
+    }
+  }
+}
+
+@theme inline {
+  --font-heading: var(--font-sans);
+  --font-sans: var(--font-sans);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* Light mode only for now; brand palette mapped onto shadcn semantics. */
+:root {
+  --background: #f8fafb;
+  --foreground: #2e2e2e;
+  --card: #ffffff;
+  --card-foreground: #2e2e2e;
+  --popover: #ffffff;
+  --popover-foreground: #2e2e2e;
+  /* Darker step of the sign-blue so white text keeps AA contrast */
+  --primary: #2b78ad;
+  --primary-foreground: #ffffff;
+  --secondary: #d6dadc;
+  --secondary-foreground: #2e2e2e;
+  --muted: #eef1f2;
+  --muted-foreground: #5b6468;
+  --accent: #dff0fa;
+  --accent-foreground: #1f5d89;
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: #d6dadc;
+  --input: #d6dadc;
+  --ring: #4f9fd6;
+  --chart-1: #4f9fd6;
+  --chart-2: #2b78ad;
+  --chart-3: #b9c2c6;
+  --chart-4: #8c6b4a;
+  --chart-5: #2e2e2e;
+  --radius: 0.625rem;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #2e2e2e;
+  --sidebar-primary: #2b78ad;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #dff0fa;
+  --sidebar-accent-foreground: #1f5d89;
+  --sidebar-border: #d6dadc;
+  --sidebar-ring: #4f9fd6;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    height: 100%;
+  }
+  body {
+    @apply bg-background text-foreground;
+    min-height: 100%;
+    display: flex;
+    flex-direction: column;
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-bubble-rise {
+    animation: none;
+  }
+}

@@ -332,16 +332,23 @@ Both must include: project description (framed as a real, potentially sellable s
 
 Remote repository: `https://github.com/Andres-1109/biocost`
 
+**Branching model (revised — this supersedes any earlier "direct to main" instruction):**
+- `develop` is the integration branch. Every stage's feature branch merges into `develop`, never directly into `main`.
+- `main` only receives a merge from `develop` once ALL 12 stages are complete, tested, and the app is ready for production/deployment — a single milestone merge at the very end of the project, not per stage.
+- Per stage: create a feature branch off `develop` (not off `main`), do the work, commit, push, open a PR against `develop`, merge into `develop` once reviewed/verified.
+
 After completing each stage, generate/update `GIT_GUIDE.md` in the project root with:
-- Branch name: `feat/stage-{N}-{short-description}`
-- Exact git commands (checkout, add, commit, push, PR, merge to main)
+- Branch name: `feat/stage-{N}-{short-description}`, branched from `develop`
+- Exact git commands (checkout, add, commit, push, PR into `develop`)
 - Conventional Commit messages in English
 - Multiple commits per stage when it produces multiple logical units
 
 ```
 ## Stage N — Title
 
-### Branch
+### Branch (from develop)
+git checkout develop
+git pull origin develop
 git checkout -b feat/stage-N-short-name
 
 ### Commits
@@ -354,10 +361,19 @@ git commit -m "feat: description of logical unit two"
 ### Push
 git push -u origin feat/stage-N-short-name
 
-### Merge to main
-# Create PR on GitHub, then:
+### Merge into develop
+# Create PR on GitHub targeting "develop" (NOT main), then:
+git checkout develop
+git pull origin develop
+```
+
+**Final milestone only (after Stage 12, everything tested):**
+```
+## Final release — develop → main
 git checkout main
 git pull origin main
+git merge develop
+git push origin main
 ```
 
 ---

@@ -1,0 +1,10 @@
+{
+  "name": "Biocost",
+  "short_name": "Biocost",
+  "description": "Cost and production control for aquaculture units",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0b7285",
+  "icons": []
+}
