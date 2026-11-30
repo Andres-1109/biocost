@@ -7,6 +7,7 @@ import { typeOrmConfigFactory } from './config/typeorm.config.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { AuditLogModule } from './modules/audit-log/audit-log.module.js';
 import { CompaniesModule } from './modules/companies/companies.module.js';
+import { CyclesModule } from './modules/cycles/cycles.module.js';
 import { EmailModule } from './modules/email/email.module.js';
 import { FarmsModule } from './modules/farms/farms.module.js';
 import { FileStorageModule } from './modules/file-storage/file-storage.module.js';
@@ -31,6 +32,7 @@ import { MembershipsModule } from './modules/memberships/memberships.module.js';
     MembershipsModule,
     CompaniesModule,
     FarmsModule,
+    CyclesModule,
     HealthModule,
   ],
 })

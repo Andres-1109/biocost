@@ -1,21 +1,15 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import {
-  ActiveCycleChecker,
-  NoCyclesYetChecker,
-} from './active-cycle-checker.js';
+import { CyclesModule } from '../cycles/cycles.module.js';
 import { Farm } from './entities/farm.entity.js';
 import { FarmsController } from './farms.controller.js';
 import { FarmsService } from './farms.service.js';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Farm])],
+  // CyclesModule provides the ActiveCycleChecker used by deactivate().
+  imports: [TypeOrmModule.forFeature([Farm]), CyclesModule],
   controllers: [FarmsController],
-  providers: [
-    FarmsService,
-    // Stage 5 swaps this for the Cycle-backed implementation.
-    { provide: ActiveCycleChecker, useClass: NoCyclesYetChecker },
-  ],
-  exports: [FarmsService, ActiveCycleChecker],
+  providers: [FarmsService],
+  exports: [FarmsService],
 })
 export class FarmsModule {}
