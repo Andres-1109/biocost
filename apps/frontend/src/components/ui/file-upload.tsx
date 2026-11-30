@@ -37,7 +37,8 @@ function uploadErrorMessage(error: unknown): string {
   if (isAxiosError(error)) {
     const apiMessage = (error.response?.data as { message?: string })?.message;
     if (apiMessage) return apiMessage;
-    if (!error.response) return "Sin conexión. Revisa tu red e intenta de nuevo.";
+    if (!error.response)
+      return "Sin conexión. Revisa tu red e intenta de nuevo.";
   }
   return "No se pudo subir el archivo. Intenta de nuevo.";
 }
@@ -156,7 +157,10 @@ export function FileUpload({
       />
 
       {uploading ? (
-        <div className="space-y-1.5 rounded-lg border bg-card p-3" aria-live="polite">
+        <div
+          className="space-y-1.5 rounded-lg border bg-card p-3"
+          aria-live="polite"
+        >
           <div className="flex justify-between gap-2 text-sm">
             <span className="truncate">{state.name}</span>
             <span className="tabular-nums text-muted-foreground">

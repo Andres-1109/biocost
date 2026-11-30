@@ -319,6 +319,81 @@ git push origin --delete feat/stage-5-production-cycles
 git branch -d feat/stage-5-production-cycles
 ```
 
+## Stage 6 — Providers, Catalogs & Inventory (HU-19, HU-21 to HU-23, HU-34 to HU-38)
+
+### Branch (from develop)
+```
+git checkout develop
+git pull origin develop
+git checkout -b feat/stage-6-providers-catalogs-inventory
+```
+
+### Commits
+```
+git add apps/backend/src/common/utils/names.ts apps/backend/src/modules/catalogs
+git commit -m "feat: add Proveedor, Especie, and TipoServicio catalogs with deduplicated search"
+
+# Insumo catalog, lots, FIFO consumption, manual adjustment, low-stock alert
+# and price history share the inventory module's files, so they land together.
+git add apps/backend/src/common/utils/decimal.ts apps/backend/src/common/utils/decimal.spec.ts apps/backend/src/modules/inventory apps/backend/src/modules/cycles
+git commit -m "feat: add Insumo catalog, purchase lots, and FIFO consumption engine with adjustments and low-stock alerts"
+
+git add apps/backend/src/modules/fish-stock
+git commit -m "feat: add fish stock tracking and mortality/loss recording"
+
+git add apps/backend/src/database/migrations apps/backend/src/app.module.ts
+git commit -m "feat: add catalogs and inventory migration with pg_trgm search indexes"
+
+git add apps/backend/test/inventory.e2e-spec.ts
+git commit -m "test: add catalogs, FIFO, adjustment and fish stock e2e suite"
+
+git add apps/frontend/src/components/catalogs apps/frontend/src/lib/catalogs apps/frontend/src/lib/use-debounced-value.ts "apps/frontend/src/app/(app)/catalogs" apps/frontend/src/components/ui apps/frontend/src/components/layout apps/frontend/.prettierignore .prettierignore apps/frontend/package.json package-lock.json
+git commit -m "feat: add catalog CRUD screens with searchable typeahead select"
+
+git add apps/frontend
+git commit -m "feat: add inventory levels, fish stock, mortality, and price-history screens"
+
+git add GIT_GUIDE.md
+git commit -m "docs: update git guide for stage 6"
+```
+
+### Verification (done before merging)
+- Unit: exact decimal arithmetic (no float drift, half-away-from-zero
+  rounding), name normalization, and the pure FIFO planner (oldest lot first,
+  exact lot exhaustion, spanning lots, cost ≠ average/latest price, empty lots
+  skipped, fractional quantities, shortfall priced at the latest lot, $0 with
+  no purchases, no input mutation).
+- Backend e2e on `biocost_test` (30 cases): near-duplicate names rejected
+  (case/accents/punctuation/spacing), typo and prefix search via pg_trgm,
+  inactive exact match surfaced; FIFO through the HTTP endpoint with lots
+  created out of date order (oldest-first, spanning three lots, shortfall
+  warnings, $0 without purchases, breakdown sums to the stored cost);
+  concurrent consumptions never over-draw a lot; adjustments leave every
+  financial figure (consumption costs, lots, cycle totals) byte-identical, need
+  a motivo, are admin-only and can't push stock below zero; low-stock flag;
+  insumo price history; fish stock: loss above stock rejected, exactly zero
+  allowed, concurrent losses can't go negative, DB CHECK blocks a direct
+  negative write; closed cycles / other companies refused.
+- Real Chrome run: inline "Crear «…»", near-duplicate and typo found with no
+  create offered, duplicate refused, low-stock badge and banner, adjustment
+  with mandatory motivo, movements visually distinct by type, price history,
+  fish stock, mortality rejection message, operator permissions, mobile.
+
+### Push
+```
+git push -u origin feat/stage-6-providers-catalogs-inventory
+```
+
+### Merge into develop, then delete the branch
+```
+gh pr create --base develop --head feat/stage-6-providers-catalogs-inventory
+gh pr merge --merge
+git checkout develop
+git pull origin develop
+git push origin --delete feat/stage-6-providers-catalogs-inventory
+git branch -d feat/stage-6-providers-catalogs-inventory
+```
+
 ## Final release — develop → main
 Only after Stage 12, with everything tested:
 ```
