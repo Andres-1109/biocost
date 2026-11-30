@@ -46,7 +46,10 @@ export interface UploadedFile {
 }
 
 /** Returns a user-facing error, or null if the file is acceptable. */
-export function validateFile(file: File, purpose: UploadPurpose): string | null {
+export function validateFile(
+  file: File,
+  purpose: UploadPurpose,
+): string | null {
   const rule = UPLOAD_RULES[purpose];
   if (!rule.contentTypes.includes(file.type)) {
     return `Formato no permitido. Usa ${rule.formats}.`;
@@ -64,7 +67,10 @@ export function validateFile(file: File, purpose: UploadPurpose): string | null 
 export async function uploadFile(
   file: File,
   purpose: UploadPurpose,
-  options: { onProgress?: (percent: number) => void; signal?: AbortSignal } = {},
+  options: {
+    onProgress?: (percent: number) => void;
+    signal?: AbortSignal;
+  } = {},
 ): Promise<UploadedFile> {
   const { data } = await httpClient.post<ApiSuccess<PresignedUpload>>(
     "/files/presign",

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, ArrowUpDown, Plus } from "lucide-react";
@@ -302,7 +303,12 @@ export default function CyclesPage() {
                   {cycles.data?.map((cycle) => (
                     <TableRow key={cycle.id}>
                       <TableCell className="font-medium">
-                        {cycle.name}
+                        <Link
+                          href={`/cycles/${cycle.id}`}
+                          className="text-primary hover:underline"
+                        >
+                          {cycle.name}
+                        </Link>
                       </TableCell>
                       <TableCell>{cycle.farmName}</TableCell>
                       <TableCell>{formatDate(cycle.fechaSiembra)}</TableCell>
