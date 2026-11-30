@@ -40,8 +40,8 @@ export function AppHeader() {
                 aria-current={active ? "page" : undefined}
                 className={`rounded-md px-3 py-1.5 font-medium transition ${
                   active
-                    ? "bg-primary text-white"
-                    : "text-fish-charcoal-soft hover:bg-bubble hover:text-primary-dark"
+                    ? "bg-primary text-primary-foreground"
+                    : "text-fish-charcoal-soft hover:bg-bubble hover:text-primary"
                 }`}
               >
                 {label}

@@ -2,6 +2,8 @@
 
 import type { ReactNode } from "react";
 import { FishSpinner } from "@/components/brand/fish-spinner";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 
 interface DataBoundaryProps {
   isLoading: boolean;
@@ -38,21 +40,12 @@ export function DataBoundary({
 
   if (error) {
     return (
-      <div
-        role="alert"
-        className="mx-auto max-w-md rounded-lg border border-fish bg-white p-6 text-center"
-      >
-        <p className="font-medium text-fish-charcoal">{errorMessage(error)}</p>
-        {onRetry ? (
-          <button
-            type="button"
-            onClick={onRetry}
-            className="mt-4 rounded-md bg-primary-dark px-4 py-2 text-sm font-medium text-white transition hover:bg-primary hover:scale-[1.02]"
-          >
-            Reintentar
-          </button>
-        ) : null}
-      </div>
+      <Card role="alert" className="mx-auto max-w-md text-center">
+        <CardContent className="flex flex-col items-center gap-4">
+          <p className="font-medium">{errorMessage(error)}</p>
+          {onRetry ? <Button onClick={onRetry}>Reintentar</Button> : null}
+        </CardContent>
+      </Card>
     );
   }
 

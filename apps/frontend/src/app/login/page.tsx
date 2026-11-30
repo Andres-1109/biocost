@@ -1,5 +1,8 @@
 import Image from "next/image";
 import { BubbleBackground } from "@/components/brand/bubble-background";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 export default function LoginPage() {
   return (
@@ -17,14 +20,28 @@ export default function LoginPage() {
             className="mx-auto h-auto w-full"
           />
         </div>
-        <div className="rounded-b-xl border border-t-0 border-fish-light bg-white p-6 shadow-sm">
-          <h1 className="text-xl font-semibold text-primary-dark">
-            Iniciar sesión
-          </h1>
-          <p className="mt-2 text-sm text-fish-charcoal-soft">
-            El formulario de acceso llega en la Etapa 3.
+        <form className="space-y-4 rounded-b-xl border border-t-0 bg-card p-6 shadow-sm">
+          <h1 className="text-xl font-semibold text-primary">Iniciar sesión</h1>
+          <div className="space-y-2">
+            <Label htmlFor="email">Correo electrónico</Label>
+            <Input id="email" type="email" autoComplete="email" disabled />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="password">Contraseña</Label>
+            <Input
+              id="password"
+              type="password"
+              autoComplete="current-password"
+              disabled
+            />
+          </div>
+          <Button type="submit" className="w-full" disabled>
+            Entrar
+          </Button>
+          <p className="text-xs text-muted-foreground">
+            La autenticación se conecta en la Etapa 3.
           </p>
-        </div>
+        </form>
       </div>
     </main>
   );

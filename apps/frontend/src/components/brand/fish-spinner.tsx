@@ -55,7 +55,7 @@ export function FishSpinner({
       </div>
       <span className="sr-only">{label}</span>
       {label ? (
-        <span aria-hidden className="text-sm text-primary-dark">
+        <span aria-hidden className="text-sm text-primary">
           {label}
         </span>
       ) : null}
