@@ -14,6 +14,9 @@ const storageEnv = {
   STORAGE_BUCKET_NAME: 'biocost-storage',
 };
 
+const COMPANY = '11111111-1111-4111-8111-111111111111';
+const OTHER_COMPANY = '22222222-2222-4222-8222-222222222222';
+
 const makeService = (env: Record<string, string>) =>
   new FileStorageService(new ConfigService(env));
 
@@ -22,12 +25,15 @@ describe('FileStorageService', () => {
 
   it('presigns a PUT with content-type and content-length signed', async () => {
     const result = await service.createPresignedUpload({
+      companyId: COMPANY,
       purpose: UploadPurpose.INVOICE,
       contentType: 'application/pdf',
       size: 1024,
     });
 
-    expect(result.key).toMatch(/^invoices\/\d{4}\/\d{2}\/[0-9a-f-]{36}\.pdf$/);
+    expect(result.key).toMatch(
+      new RegExp(`^invoices/${COMPANY}/\\d{4}/\\d{2}/[0-9a-f-]{36}\\.pdf$`),
+    );
     const url = new URL(result.uploadUrl);
     expect(url.host).toBe('biocost-storage.s3.us-east-005.backblazeb2.com');
     expect(url.searchParams.get('X-Amz-Expires')).toBe('300');
@@ -41,6 +47,7 @@ describe('FileStorageService', () => {
 
   it('returns a presigned GET preview, never a public URL', async () => {
     const { key, previewUrl } = await service.createPresignedUpload({
+      companyId: COMPANY,
       purpose: UploadPurpose.COMPANY_LOGO,
       contentType: 'image/png',
       size: 10,
@@ -61,6 +68,7 @@ describe('FileStorageService', () => {
   it('rejects a disallowed content type for the purpose', async () => {
     await expect(
       service.createPresignedUpload({
+        companyId: COMPANY,
         purpose: UploadPurpose.COMPANY_LOGO,
         contentType: 'application/pdf',
         size: 1024,
@@ -71,6 +79,7 @@ describe('FileStorageService', () => {
   it('rejects files over the purpose limit (invoice: 5 MB)', async () => {
     await expect(
       service.createPresignedUpload({
+        companyId: COMPANY,
         purpose: UploadPurpose.INVOICE,
         contentType: 'image/png',
         size: 5 * 1024 * 1024 + 1,
@@ -78,19 +87,37 @@ describe('FileStorageService', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
-  it('only accepts keys it could have issued for the purpose', async () => {
+  it('only accepts keys it could have issued for the purpose and company', async () => {
     const { key } = await service.createPresignedUpload({
+      companyId: COMPANY,
       purpose: UploadPurpose.INVOICE,
       contentType: 'image/jpeg',
       size: 10,
     });
-    expect(service.isValidKey(key, UploadPurpose.INVOICE)).toBe(true);
-    expect(service.isValidKey(key, UploadPurpose.COMPANY_LOGO)).toBe(false);
+    expect(service.isValidKey(key, UploadPurpose.INVOICE, COMPANY)).toBe(true);
+    expect(service.isValidKey(key, UploadPurpose.COMPANY_LOGO, COMPANY)).toBe(
+      false,
+    );
+    // Another company's file can never be adopted.
+    expect(service.isValidKey(key, UploadPurpose.INVOICE, OTHER_COMPANY)).toBe(
+      false,
+    );
+    expect(service.isValidKey(key, UploadPurpose.INVOICE, 'not-a-uuid')).toBe(
+      false,
+    );
     expect(
-      service.isValidKey('invoices/../secrets.pdf', UploadPurpose.INVOICE),
+      service.isValidKey(
+        'invoices/../secrets.pdf',
+        UploadPurpose.INVOICE,
+        COMPANY,
+      ),
     ).toBe(false);
     expect(
-      service.isValidKey('https://evil.test/a.pdf', UploadPurpose.INVOICE),
+      service.isValidKey(
+        'https://evil.test/a.pdf',
+        UploadPurpose.INVOICE,
+        COMPANY,
+      ),
     ).toBe(false);
   });
 
@@ -98,6 +125,7 @@ describe('FileStorageService', () => {
     const unconfigured = makeService({});
     await expect(
       unconfigured.createPresignedUpload({
+        companyId: COMPANY,
         purpose: UploadPurpose.INVOICE,
         contentType: 'image/png',
         size: 10,
