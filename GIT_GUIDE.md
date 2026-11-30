@@ -198,6 +198,64 @@ git branch -d feat/stage-3-auth-multitenancy
 npm run test:e2e -w backend   # needs the docker-compose Postgres running
 ```
 
+## Stage 4 — Companies & Farms (HU-09, HU-10)
+
+### Branch (from develop)
+```
+git checkout develop
+git pull origin develop
+git checkout -b feat/stage-4-companies-farms
+```
+
+### Commits
+```
+git add apps/backend/src/modules/companies apps/backend/src/modules/file-storage
+git commit -m "feat: add company profile update with logo upload"
+
+git add apps/backend/src/modules/farms apps/backend/src/database/migrations apps/backend/src/app.module.ts
+git commit -m "feat: add farms CRUD with active-cycle deactivation guard"
+
+git add apps/backend/test/companies-farms.e2e-spec.ts
+git commit -m "test: add companies and farms e2e suite"
+
+git add apps/frontend
+git commit -m "feat: add company profile and farms screens"
+
+git add GIT_GUIDE.md
+git commit -m "docs: update git guide for stage 4"
+```
+
+### Verification (done before merging)
+- Backend e2e (real Postgres `biocost_test` + the real private B2 bucket):
+  company update (name/NIT/address/phone, NIT stored as ciphertext and absent
+  from the audit log), partial update + clearing, validation, admin-only
+  writes, logo keys scoped to the company (another company's key, URLs and
+  traversal rejected), real logo upload via presigned PUT, signed GET returning
+  the same bytes, unsigned read refused (401), DB stores only the key; farm
+  create/list/read/edit, duplicate names (case-insensitive, per company),
+  company isolation (404 / 403), operator read-only, soft deactivation with
+  audit trail, and deactivation blocked (409) while an active cycle exists
+  (simulated: the Cycle entity arrives in Stage 5).
+- Real Chrome run of the screens (company profile with logo upload through the
+  browser, farms CRUD, blocked-deactivation message, empty state, mobile).
+- Known gap: the browser PUT to B2 needs CORS configured on the bucket (the UI
+  run intercepts that single request and uploads the same bytes from Node).
+
+### Push
+```
+git push -u origin feat/stage-4-companies-farms
+```
+
+### Merge into develop, then delete the branch
+```
+gh pr create --base develop --head feat/stage-4-companies-farms
+gh pr merge --merge
+git checkout develop
+git pull origin develop
+git push origin --delete feat/stage-4-companies-farms
+git branch -d feat/stage-4-companies-farms
+```
+
 ## Final release — develop → main
 Only after Stage 12, with everything tested:
 ```
