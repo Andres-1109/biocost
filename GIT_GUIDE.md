@@ -84,7 +84,29 @@ git commit -m "feat: add reusable frontend file upload component"
 
 git add GIT_GUIDE.md INSTRUCTIONS.md
 git commit -m "docs: update git guide for stage 2"
+
+git add apps/backend/src
+git commit -m "style: format backend sources with prettier"
+
+# Storage provider switched from Cloudflare R2 to Backblaze B2 (private bucket)
+git add apps/backend/.env.example apps/backend/src/config/env.validation.ts apps/backend/src/modules/file-storage apps/frontend/src
+git commit -m "refactor: move file storage to a private Backblaze B2 bucket with presigned reads"
+
+git add INSTRUCTIONS.md STAGES.md
+git commit -m "docs: switch storage provider from Cloudflare R2 to Backblaze B2"
+
+git add GIT_GUIDE.md
+git commit -m "docs: record stage 2 verification in git guide"
 ```
+
+### Verification (done before merging)
+- Backblaze B2: real PDF uploaded through the presigned PUT URL, read back
+  through a presigned GET URL with identical bytes; unsigned read rejected
+  (401), confirming the bucket is private.
+- Resend: real password-reset test email sent (onboarding@resend.dev sender).
+- Audit log: entry written to Postgres and read back.
+- Encryption: AES-256-GCM round-trip with the configured ENCRYPTION_KEY.
+- Backend unit tests (23) and e2e (2), lint and build for both apps.
 
 ### Push
 ```
