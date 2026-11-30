@@ -217,6 +217,41 @@ export class CyclesService {
     });
   }
 
+  /**
+   * For anything that writes against a cycle (consumption, mortality and, in
+   * Stage 7, transactions): the cycle must belong to the company and be
+   * ACTIVO (INSTRUCTIONS.md 4.1). Takes a FOR SHARE lock on the cycle row, so
+   * a concurrent close (FOR UPDATE) waits for this write or vice versa.
+   */
+  async lockActiveForWrite(
+    manager: EntityManager,
+    companyId: string,
+    cycleId: string,
+  ): Promise<Cycle> {
+    const cycle = await manager
+      .getRepository(Cycle)
+      .createQueryBuilder('c')
+      .innerJoinAndSelect('c.farm', 'f')
+      .where('c.id = :id AND f.companyId = :companyId', {
+        id: cycleId,
+        companyId,
+      })
+      .setLock('pessimistic_read', undefined, ['c'])
+      .getOne();
+    if (!cycle) throw new NotFoundException('Ciclo no encontrado');
+    if (cycle.status !== CycleStatus.ACTIVO) {
+      throw new ConflictException(
+        `El ciclo «${cycle.name}» ya está cerrado y no admite nuevos registros`,
+      );
+    }
+    return cycle;
+  }
+
+  /** Any cycle of the company (open or closed), for read endpoints. */
+  async getEntityInCompany(companyId: string, cycleId: string): Promise<Cycle> {
+    return this.findInCompany(this.dataSource.manager, companyId, cycleId);
+  }
+
   private async findInCompany(
     manager: EntityManager,
     companyId: string,

@@ -15,6 +15,6 @@ import { Cycle } from './entities/cycle.entity.js';
     { provide: ActiveCycleChecker, useClass: CycleActiveChecker },
   ],
   // FarmsModule imports this module to get the real deactivation check.
-  exports: [ActiveCycleChecker],
+  exports: [ActiveCycleChecker, CyclesService],
 })
 export class CyclesModule {}
