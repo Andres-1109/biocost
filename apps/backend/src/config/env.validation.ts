@@ -1,4 +1,14 @@
 import Joi from 'joi';
+import { parseEncryptionKey } from '../common/encryption/encryption.js';
+
+// Optional locally (features degrade gracefully), mandatory in production.
+const requiredInProduction = Joi.string()
+  .allow('')
+  .default('')
+  .when('NODE_ENV', {
+    is: 'production',
+    then: Joi.string().required(),
+  });
 
 export const envValidationSchema = Joi.object({
   NODE_ENV: Joi.string()
@@ -15,11 +25,18 @@ export const envValidationSchema = Joi.object({
   JWT_ACCESS_EXPIRES_IN: Joi.string().default('15m'),
   JWT_REFRESH_SECRET: Joi.string().required(),
   JWT_REFRESH_EXPIRES_IN: Joi.string().default('7d'),
-  ENCRYPTION_KEY: Joi.string().required(),
-  CLOUDFLARE_R2_ACCOUNT_ID: Joi.string().allow('').default(''),
-  CLOUDFLARE_R2_ACCESS_KEY_ID: Joi.string().allow('').default(''),
-  CLOUDFLARE_R2_SECRET_ACCESS_KEY: Joi.string().allow('').default(''),
-  CLOUDFLARE_R2_BUCKET_NAME: Joi.string().allow('').default(''),
-  RESEND_API_KEY: Joi.string().allow('').default(''),
+  ENCRYPTION_KEY: Joi.string()
+    .required()
+    .custom((value: string) => {
+      parseEncryptionKey(value);
+      return value;
+    }, '32-byte AES key'),
+  STORAGE_ENDPOINT: requiredInProduction,
+  STORAGE_REGION: requiredInProduction,
+  STORAGE_BUCKET_NAME: requiredInProduction,
+  STORAGE_ACCESS_KEY_ID: requiredInProduction,
+  STORAGE_SECRET_ACCESS_KEY: requiredInProduction,
+  RESEND_API_KEY: requiredInProduction,
+  EMAIL_FROM: Joi.string().default('Biocost <onboarding@resend.dev>'),
   FRONTEND_URL: Joi.string().uri().default('http://localhost:3000'),
 });

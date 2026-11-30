@@ -1,8 +1,12 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { EncryptionModule } from './common/encryption/encryption.module.js';
 import { envValidationSchema } from './config/env.validation.js';
 import { typeOrmConfigFactory } from './config/typeorm.config.js';
+import { AuditLogModule } from './modules/audit-log/audit-log.module.js';
+import { EmailModule } from './modules/email/email.module.js';
+import { FileStorageModule } from './modules/file-storage/file-storage.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 
 @Module({
@@ -15,6 +19,10 @@ import { HealthModule } from './modules/health/health.module.js';
       inject: [ConfigService],
       useFactory: typeOrmConfigFactory,
     }),
+    EncryptionModule,
+    AuditLogModule,
+    EmailModule,
+    FileStorageModule,
     HealthModule,
   ],
 })

@@ -59,13 +59,13 @@ Build the cross-cutting modules every later stage will call.
 
 ### Tasks
 1. **Email module:** Resend wrapper service (`sendPasswordResetEmail`, generic `send`).
-2. **File storage module:** Cloudflare R2 presigned URL generation (`getUploadUrl(key)`, `getPublicUrl(key)`). Client uploads directly to R2; only the resulting URL is persisted.
+2. **File storage module:** Backblaze B2 (S3-compatible, private bucket) presigned URL generation (`getUploadUrl(key)`, `getDownloadUrl(key)`). Client uploads directly to B2; only the object key is persisted, and reads go through short-lived presigned GET URLs.
 3. **Audit log module:** `AuditLog` entity + injectable `AuditLogService.log({ userId, action, entityName, entityId, previousValue, newValue })`. Design it to be called from any service without tight coupling.
 4. **Encryption utility:** AES-256-GCM helper (`encrypt(plaintext)`, `decrypt(ciphertext)`) using `ENCRYPTION_KEY` from env. Apply to `Company.nit` as the first real usage (Stage 4).
-5. Verify: upload a test file to R2 and retrieve its URL; send a test email; write and read back an audit log entry; encrypt/decrypt a round-trip value.
+5. Verify: upload a test file to B2 and retrieve a presigned read URL for it; send a test email; write and read back an audit log entry; encrypt/decrypt a round-trip value.
 
 ### Frontend UI Tasks
-6. **Reusable file upload component:** handles requesting a presigned URL from the backend, uploading directly to R2, and showing upload progress/errors. This single component is reused later for the company logo (Stage 4) and invoice attachments (Stage 7) — build it generically now so it isn't duplicated.
+6. **Reusable file upload component:** handles requesting a presigned URL from the backend, uploading directly to B2, and showing upload progress/errors. This single component is reused later for the company logo (Stage 4) and invoice attachments (Stage 7) — build it generically now so it isn't duplicated.
 
 ### Deliverables
 - Email, file storage, audit log, and encryption modules ready for reuse
@@ -74,7 +74,7 @@ Build the cross-cutting modules every later stage will call.
 
 ### Suggested Commits
 1. `feat: add Resend email module`
-2. `feat: add Cloudflare R2 file storage module with presigned URLs`
+2. `feat: add Cloudflare R2 file storage module with presigned URLs` (then `refactor: move file storage to a private Backblaze B2 bucket with presigned reads`)
 3. `feat: add audit log module`
 4. `feat: add AES-256-GCM encryption utility`
 5. `feat: add reusable frontend file upload component`
@@ -413,7 +413,7 @@ Prepare all final deliverables: bilingual README, deployment checklist, final cl
    - Prerequisites and local setup (Docker Compose)
    - Environment variables (both apps)
    - How to run the seed, test credentials
-   - Deployment targets: Vercel (frontend), Render (backend), Neon (DB), Cloudflare R2 (files), Resend (email)
+   - Deployment targets: Vercel (frontend), Render (backend), Neon (DB), Backblaze B2 (files), Resend (email)
    - Cold-start note: explain the Render free-tier sleep behavior and how the app handles it (HTTP client timeout/retry + warm-up ping for sync), so evaluators don't mistake a slow first request for a bug
    - How to run tests
    - API endpoint summary table
