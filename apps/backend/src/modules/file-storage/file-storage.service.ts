@@ -13,6 +13,8 @@ import {
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { UPLOAD_RULES, UploadPurpose } from './upload-purposes.js';
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export const UPLOAD_URL_TTL_SECONDS = 300;
 export const DOWNLOAD_URL_TTL_SECONDS = 600;
 
@@ -98,19 +100,22 @@ export class FileStorageService {
   }
 
   /**
-   * True only for keys shaped like the ones this service issues for
-   * `purpose`. Check client-supplied keys with it before persisting them.
+   * True only for keys this service issues for `purpose` AND `companyId`.
+   * Check every client-supplied key with it before persisting, so a company
+   * can never point its logo or invoice at another company's file.
    */
-  isValidKey(key: string, purpose: UploadPurpose): boolean {
+  isValidKey(key: string, purpose: UploadPurpose, companyId: string): boolean {
+    if (!UUID.test(companyId)) return false;
     const rule = UPLOAD_RULES[purpose];
     const extensions = [...new Set(Object.values(rule.contentTypes))].join('|');
     return new RegExp(
-      `^${rule.folder}/\\d{4}/\\d{2}/[0-9a-f-]{36}\\.(${extensions})$`,
+      `^${rule.folder}/${companyId}/\\d{4}/\\d{2}/[0-9a-f-]{36}\\.(${extensions})$`,
     ).test(key);
   }
 
   /** Validates an upload request and returns everything the client needs. */
   async createPresignedUpload(input: {
+    companyId: string;
     purpose: UploadPurpose;
     contentType: string;
     size: number;
@@ -134,7 +139,7 @@ export class FileStorageService {
     // Server-generated key: never trust the client's file name in the path.
     const now = new Date();
     const month = String(now.getUTCMonth() + 1).padStart(2, '0');
-    const key = `${rule.folder}/${now.getUTCFullYear()}/${month}/${randomUUID()}.${extension}`;
+    const key = `${rule.folder}/${input.companyId}/${now.getUTCFullYear()}/${month}/${randomUUID()}.${extension}`;
 
     return {
       uploadUrl: await this.getUploadUrl(key, input.contentType, input.size),

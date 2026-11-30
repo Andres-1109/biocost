@@ -13,3 +13,4 @@ src/components/ui/sonner.tsx
 src/components/ui/switch.tsx
 src/components/ui/table.tsx
 src/lib/utils.ts
+src/components/ui/dialog.tsx

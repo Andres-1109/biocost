@@ -104,7 +104,7 @@ export function FileUpload({
   return (
     <div className={cn("space-y-2", className)}>
       {label ? (
-        <label htmlFor={inputId} className="text-sm font-medium">
+        <label htmlFor={inputId} className="block text-sm font-medium">
           {label}
         </label>
       ) : null}
