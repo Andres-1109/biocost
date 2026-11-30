@@ -256,6 +256,69 @@ git push origin --delete feat/stage-4-companies-farms
 git branch -d feat/stage-4-companies-farms
 ```
 
+## Stage 5 — Production Cycles (HU-11, HU-13; HU-12 partial)
+
+### Branch (from develop)
+```
+git checkout develop
+git pull origin develop
+git checkout -b feat/stage-5-production-cycles
+```
+
+### Commits
+```
+git add apps/backend/src/modules/cycles/entities apps/backend/src/modules/cycles/dto apps/backend/src/common/utils apps/backend/src/database/migrations
+git commit -m "feat: add Cycle entity and creation endpoint"
+
+git add apps/backend/src/modules/cycles apps/backend/src/modules/farms apps/backend/src/app.module.ts
+git commit -m "feat: implement cycle closing stub (status transition only)"
+
+git add apps/backend/test/cycles.e2e-spec.ts
+git commit -m "feat: add cycle listing with sorting and filtering"
+
+git add apps/frontend
+git commit -m "feat: add cycles list, create form, and close-cycle UI"
+
+git add GIT_GUIDE.md
+git commit -m "docs: update git guide for stage 5"
+```
+
+### Verification (done before merging)
+- Backend e2e on `biocost_test` (22 cases): create (ACTIVO, no financial
+  snapshot), several ACTIVO cycles at once, operators may create, validation
+  (blank name, malformed/impossible dates, unknown fields), duplicate names per
+  farm (case-insensitive), foreign and deactivated farms refused; list with
+  farm/status/planting-date filters (inclusive), whitelisted sorting in both
+  directions, invalid params rejected, company isolation; close (admin-only,
+  404 across companies, harvest date validation, defaults to today in the
+  business time zone, terminal, concurrent closes -> one 200 + one 409, no
+  reopen route, audit trail); and the REAL farm deactivation guard now backed by
+  the Cycle entity.
+- Unit tests for the date helpers (time zone, leap years, impossible dates).
+- Real Chrome run, nothing mocked: empty state, create form validation,
+  create/duplicate, header sorting, farm/date/status filters, close dialog
+  (date validation, confirmation, "pending" result view, pending badges in the
+  table), the real "active cycle" block when deactivating a farm, operator
+  permissions, mobile layout.
+- Closing a cycle only changes status + harvest date; totals stay null until
+  Stage 7. "Closed cycle rejects new transactions" can only be verified once
+  Stage 7 adds Transaction.
+
+### Push
+```
+git push -u origin feat/stage-5-production-cycles
+```
+
+### Merge into develop, then delete the branch
+```
+gh pr create --base develop --head feat/stage-5-production-cycles
+gh pr merge --merge
+git checkout develop
+git pull origin develop
+git push origin --delete feat/stage-5-production-cycles
+git branch -d feat/stage-5-production-cycles
+```
+
 ## Final release — develop → main
 Only after Stage 12, with everything tested:
 ```
