@@ -1,0 +1,71 @@
+@import "tailwindcss";
+
+/*
+ * Biocost brand tokens, extracted from the carved-wood sign
+ * (INSTRUCTIONS.md Section 15). Use these utilities (bg-primary,
+ * text-fish-charcoal, ...) instead of hardcoded hex values.
+ */
+@theme {
+  /* Sign-blue: lettering, primary buttons, active nav, links */
+  --color-primary: #4f9fd6;
+  --color-primary-light: #5ca8de;
+  /* Darker step of the same hue, for text/buttons that need AA contrast */
+  --color-primary-dark: #2b78ad;
+
+  /* Carved highlight edge; use sparingly */
+  --color-ink: #f5f5f0;
+
+  /* Fish silver-gray body + charcoal detail */
+  --color-fish: #b9c2c6;
+  --color-fish-light: #d6dadc;
+  --color-fish-charcoal: #2e2e2e;
+  --color-fish-charcoal-soft: #3a3a3a;
+
+  /* Weathered wood: brand moments only (login hero band), never CRUD backgrounds */
+  --color-wood: #8c6b4a;
+  --color-wood-light: #a9825a;
+
+  /* Bubble motif only, never text or large fills */
+  --color-bubble: #dff0fa;
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  --animate-bubble-rise: bubble-rise var(--bubble-duration, 14s) linear infinite;
+
+  @keyframes bubble-rise {
+    0% {
+      transform: translateY(0) translateX(0);
+      opacity: 0;
+    }
+    10% {
+      opacity: var(--bubble-opacity, 0.5);
+    }
+    90% {
+      opacity: var(--bubble-opacity, 0.5);
+    }
+    100% {
+      transform: translateY(-110vh) translateX(var(--bubble-drift, 12px));
+      opacity: 0;
+    }
+  }
+}
+
+html {
+  height: 100%;
+}
+
+body {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: #f8fafb;
+  color: var(--color-fish-charcoal);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-bubble-rise {
+    animation: none;
+  }
+}
