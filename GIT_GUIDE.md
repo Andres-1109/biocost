@@ -608,6 +608,67 @@ git push origin --delete feat/stage-9-pwa-offline
 git branch -d feat/stage-9-pwa-offline
 ```
 
+## Stage 9 follow-up — Server-side trace of offline rejections (HU-30)
+
+Scope correction from the project owner (INSTRUCTIONS.md Section 6): a
+rejected offline transaction must also be visible to the ADMIN, not only on
+the operator's device. Done as a targeted fix branch on top of develop.
+
+### Branch (from develop)
+```
+git checkout develop
+git pull origin develop
+git checkout -b fix/offline-rejections-admin-trace
+```
+
+### Commits
+```
+# Only the new note; the rest of the local INSTRUCTIONS.md copy is untouched.
+git add -p INSTRUCTIONS.md
+git commit -m "docs: require a server-side trace of offline rejections visible to admins"
+
+# New offline_rejections table (outside `transactions`, so no total can
+# include it), recorded by POST /transactions when a queue sync gets a
+# definitive 4xx; GET /offline-rejections for admins.
+git add apps/backend/src/modules/transactions/entities/offline-rejection.entity.ts apps/backend/src/modules/transactions/offline-rejections.service.ts apps/backend/src/modules/transactions/transactions.controller.ts apps/backend/src/modules/transactions/transactions.module.ts apps/backend/src/database/migrations/1796091482098-CreateOfflineRejections.ts apps/backend/test/transactions.e2e-spec.ts
+git commit -m "feat: persist server-side trace of rejected offline transactions"
+
+git add "apps/frontend/src/app/(app)/transactions/offline-rejections-admin.tsx" "apps/frontend/src/app/(app)/transactions/page.tsx" apps/frontend/src/lib/transactions/api.ts apps/frontend/src/lib/transactions/types.ts
+git commit -m "feat: show offline sync rejections to admins"
+
+git add GIT_GUIDE.md
+git commit -m "docs: update git guide for offline rejections trace"
+```
+
+### Verification (done before merging)
+- Backend e2e 124/124 (1 new) + unit 53/53:
+  - A queued sale for a closed cycle → 409 and one `offline_rejections` row
+    (who, cycle, category, amount, date, reason, status, timestamp) — a
+    retry of the same UUID doesn't add another; an online (non-queue)
+    refusal isn't recorded; operators get 403 on the list.
+  - Cycle snapshot (totalIngresos/totalEgresos/utilidad/margen), dashboard
+    KPIs for the cycle and for all cycles, and the transaction count are
+    identical before and after the rejection.
+- Real Chrome run (Stage 9 script + 3 checks, 35/35): the admin, on another
+  browser, sees the operator's rejection with its reason; the closed cycle's
+  totals and its dashboard KPIs stay unchanged; the operator's on-device view
+  still shows it.
+
+### Push
+```
+git push -u origin fix/offline-rejections-admin-trace
+```
+
+### Merge into develop, then delete the branch
+```
+gh pr create --base develop --head fix/offline-rejections-admin-trace
+gh pr merge --merge
+git checkout develop
+git pull origin develop
+git push origin --delete fix/offline-rejections-admin-trace
+git branch -d fix/offline-rejections-admin-trace
+```
+
 ## Final release — develop → main
 Only after Stage 12, with everything tested:
 ```
