@@ -1,7 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
-import { App } from 'supertest/types';
+import type { App } from 'supertest/types.js';
 import { vi } from 'vitest';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module.js';
@@ -218,7 +218,9 @@ describe('Auth & multi-tenancy (e2e)', () => {
       .set('Authorization', `Bearer ${state.anaTokenA}`)
       .send({ membershipId: state.anaMembershipB });
     expect(res.status).toBe(200);
-    state.anaRefreshCookieB = refreshCookieOf(res);
+    const cookieB = refreshCookieOf(res);
+    expect(cookieB).toBeDefined();
+    state.anaRefreshCookieB = cookieB!;
     const tokenB = res.body.data.accessToken;
     expect(claims(tokenB)).toMatchObject({
       companyId: state.companyB,

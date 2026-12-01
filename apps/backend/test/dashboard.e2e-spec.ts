@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import ExcelJS from 'exceljs';
 import request from 'supertest';
-import { App } from 'supertest/types';
+import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 
@@ -401,14 +401,12 @@ describe('Dashboard & reports (e2e)', () => {
       (await api(s.tokenOp).get(`/cycles/${s.c1}/export/pdf`)).status,
     ).toBe(403);
     expect((await api(s.tokenOp2).get('/dashboard/kpis')).status).toBe(200);
-    const other = await request(server)
-      .post('/auth/register')
-      .send({
-        name: 'B',
-        email: 'b@dash.test',
-        password: PASSWORD,
-        companyName: 'B',
-      });
+    const other = await request(server).post('/auth/register').send({
+      name: 'B',
+      email: 'b@dash.test',
+      password: PASSWORD,
+      companyName: 'B',
+    });
     const tokenB = other.body.data.accessToken;
     expect(
       (await api(tokenB).get(`/dashboard/kpis?cycleId=${s.c1}`)).status,
@@ -437,7 +435,8 @@ describe('Dashboard & reports (e2e)', () => {
     );
 
     const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load(res.body as Buffer);
+    // exceljs declares its own Buffer type; supertest hands back a Node Buffer.
+    await wb.xlsx.load(res.body as Parameters<typeof wb.xlsx.load>[0]);
     expect(wb.worksheets.map((w) => w.name)).toEqual([
       'Resumen',
       'Transacciones',

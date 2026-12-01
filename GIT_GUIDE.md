@@ -807,6 +807,74 @@ git push origin --delete feat/stage-11-testing
 git branch -d feat/stage-11-testing
 ```
 
+## Stage 12 — Final Polish & Bilingual Documentation
+
+### Branch (from develop)
+```
+git checkout develop
+git pull origin develop
+git checkout -b feat/stage-12-final-polish
+```
+
+### Commits
+```
+git add README.md
+git commit -m "docs: add English README with setup and deployment instructions"
+
+git add README.es.md
+git commit -m "docs: add Spanish README for SENA presentation"
+
+# apps/backend/.env.example still listed the old CLOUDFLARE_R2_* keys; it now
+# matches env.validation.ts (STORAGE_*, NODE_ENV, DB_SSL)
+git add apps/backend/.env.example
+git commit -m "fix: align backend env example with the storage configuration"
+
+# e2e specs type-check cleanly:
+# - supertest/types.js imported as a type-only import;
+# - the refresh cookie is checked before it is used;
+# - the exceljs Buffer is cast to the type exceljs declares;
+# - @types/pg added, and global-setup's env typed.
+# Also: the root scripts use --workspaces instead of the deprecated -ws.
+git add apps/backend/test apps/backend/package.json package-lock.json package.json
+git commit -m "chore: final cleanup and lint fixes"
+
+git add GIT_GUIDE.md
+git commit -m "docs: update git guide for stage 12"
+```
+
+### Verification (done before merging)
+- Final review:
+  - No leftover debugging `console.log`. The only ones left are the
+    intended output of command-line scripts: the seed summary and the
+    service-worker and icon generators.
+  - No `TODO`/`FIXME`. The `TODOS` hits are the dashboard's "all cycles"
+    scope value.
+- `docker compose down && docker compose up -d --build`:
+  - Postgres came back healthy.
+  - `npm run seed` reported "Seed already applied: nothing to create", so
+    it is still idempotent.
+  - The backend (`/health` ok) and the frontend (`/login` 200) both
+    answered.
+  - The demo admin logged in, scoped to "Piscícola La Bendición (Demo)".
+- Root `npm run lint` and `npm run build` pass. The backend type-check
+  (`tsc --noEmit`, e2e specs included) shows 0 errors.
+- Tests: unit 133/133, e2e 128/128.
+
+### Push
+```
+git push -u origin feat/stage-12-final-polish
+```
+
+### Merge into develop, then delete the branch
+```
+gh pr create --base develop --head feat/stage-12-final-polish
+gh pr merge --merge
+git checkout develop
+git pull origin develop
+git push origin --delete feat/stage-12-final-polish
+git branch -d feat/stage-12-final-polish
+```
+
 ## Final release — develop → main
 Only after Stage 12, with everything tested:
 ```
