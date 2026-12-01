@@ -11,14 +11,24 @@ import {
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { authApi } from "@/lib/auth/auth-api";
-import { setAccessToken } from "@/lib/auth/token-store";
+import { setAccessToken, setActiveMembershipId } from "@/lib/auth/token-store";
 import type {
   AuthUser,
   LoginResponse,
   MembershipSummary,
   SessionResponse,
 } from "@/lib/auth/types";
-import { onSessionRefreshed, refreshSession } from "@/lib/http-client";
+import {
+  lastRefreshWasUnreachable,
+  onSessionRefreshed,
+  refreshSession,
+} from "@/lib/http-client";
+import {
+  clearOfflineApiCache,
+  clearSessionSnapshot,
+  loadSessionSnapshot,
+  saveSessionSnapshot,
+} from "@/lib/offline/session-snapshot";
 
 type Status = "loading" | "authenticated" | "unauthenticated";
 
@@ -35,6 +45,11 @@ interface AuthContextValue {
   /** Every active company of the user, for the switcher. */
   memberships: MembershipSummary[];
   pendingSelection: PendingSelection | null;
+  /**
+   * Opened without network from the last session's snapshot (HU-28/29):
+   * cached reads and queued creates only, until the server is reachable.
+   */
+  offlineSession: boolean;
   login: (email: string, password: string) => Promise<LoginResponse>;
   register: (input: {
     name: string;
@@ -53,7 +68,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [status, setStatus] = useState<Status>("loading");
   const [user, setUser] = useState<AuthUser | null>(null);
-  const [membership, setMembership] = useState<MembershipSummary | null>(null);
+  const [membership, setMembershipState] = useState<MembershipSummary | null>(
+    null,
+  );
+  const [offlineSession, setOfflineSession] = useState(false);
+  // Set before any child query fires, so the service worker can key its
+  // cache by company from the very first request.
+  const setMembership = useCallback((m: MembershipSummary | null) => {
+    setActiveMembershipId(m?.membershipId ?? null);
+    setMembershipState(m);
+  }, []);
   const [memberships, setMemberships] = useState<MembershipSummary[]>([]);
   const [pendingSelection, setPendingSelection] =
     useState<PendingSelection | null>(null);
@@ -63,23 +87,44 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
     setMembership(null);
     setMemberships([]);
+    setOfflineSession(false);
     setStatus("unauthenticated");
-  }, []);
+    // The queue (IndexedDB) is kept: it syncs when this user signs back in.
+    clearSessionSnapshot();
+    void clearOfflineApiCache();
+  }, [setMembership]);
 
   /** Applies a new session and loads the company list for the switcher. */
-  const applySession = useCallback(async (session: SessionResponse) => {
-    setAccessToken(session.accessToken);
-    setUser(session.user);
-    setMembership(session.membership);
-    setPendingSelection(null);
-    try {
-      const me = await authApi.me();
-      setMemberships(me.memberships);
-    } catch {
-      setMemberships([session.membership]);
-    }
+  const applySession = useCallback(
+    async (session: SessionResponse) => {
+      setAccessToken(session.accessToken);
+      setUser(session.user);
+      setMembership(session.membership);
+      setPendingSelection(null);
+      try {
+        const me = await authApi.me();
+        setMemberships(me.memberships);
+      } catch {
+        setMemberships([session.membership]);
+      }
+      setOfflineSession(false);
+      setStatus("authenticated");
+    },
+    [setMembership],
+  );
+
+  /** Validates the session against the server; false if unreachable. */
+  const restoreOnline = useCallback(async (): Promise<boolean> => {
+    const token = await refreshSession();
+    if (!token) return false;
+    const me = await authApi.me();
+    setUser(me.user);
+    setMembership(me.membership);
+    setMemberships(me.memberships);
+    setOfflineSession(false);
     setStatus("authenticated");
-  }, []);
+    return true;
+  }, [setMembership]);
 
   // Restore the session from the refresh cookie on first load, and follow
   // refreshes the HTTP client performs on its own.
@@ -97,20 +142,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
 
     void (async () => {
-      const token = await refreshSession();
-      if (cancelled || !token) {
-        if (!cancelled) setStatus("unauthenticated");
-        return;
-      }
       try {
-        const me = await authApi.me();
-        if (cancelled) return;
-        setUser(me.user);
-        setMembership(me.membership);
-        setMemberships(me.memberships);
-        setStatus("authenticated");
+        if (await restoreOnline()) return;
       } catch {
         if (!cancelled) clearSession();
+        return;
+      }
+      if (cancelled) return;
+      // No network: reopen the last session offline (no token, cache only).
+      const snapshot = loadSessionSnapshot();
+      if (lastRefreshWasUnreachable() && snapshot) {
+        setUser(snapshot.user);
+        setMembership(snapshot.membership);
+        setMemberships(snapshot.memberships);
+        setOfflineSession(true);
+        setStatus("authenticated");
+      } else {
+        setStatus("unauthenticated");
       }
     })();
 
@@ -118,7 +166,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       cancelled = true;
       unsubscribe();
     };
-  }, [clearSession]);
+  }, [clearSession, restoreOnline, setMembership]);
+
+  // Back online after an offline start: re-validate the real session (a
+  // revoked or expired one signs the user out via the refresh listener).
+  useEffect(() => {
+    if (!offlineSession) return;
+    const retry = () => void restoreOnline().catch(() => undefined);
+    window.addEventListener("online", retry);
+    if (navigator.onLine) retry();
+    const interval = setInterval(() => {
+      if (navigator.onLine) retry();
+    }, 30_000);
+    return () => {
+      window.removeEventListener("online", retry);
+      clearInterval(interval);
+    };
+  }, [offlineSession, restoreOnline]);
+
+  // Remember who is signed in, so the app can open without network.
+  useEffect(() => {
+    if (status === "authenticated" && user && membership) {
+      saveSessionSnapshot({ user, membership, memberships });
+    }
+  }, [status, user, membership, memberships]);
 
   const login = useCallback(
     async (email: string, password: string) => {
@@ -173,12 +244,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       membership,
       memberships,
       pendingSelection,
+      offlineSession,
       login,
       register,
       selectMembership,
       logout,
     }),
     [
+      offlineSession,
       status,
       user,
       membership,

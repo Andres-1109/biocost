@@ -539,6 +539,75 @@ git push origin --delete feat/stage-8-dashboard-reports
 git branch -d feat/stage-8-dashboard-reports
 ```
 
+## Stage 9 — PWA Offline Mode (HU-27 to HU-30)
+
+### Branch (from develop)
+```
+git checkout develop
+git pull origin develop
+git checkout -b feat/stage-9-pwa-offline
+```
+
+### Commits
+```
+# Manifest + icons, Workbox service worker built after `next build`
+# (scripts/build-sw.mjs; public/sw.js and public/workbox-v*/ are generated
+# and git-ignored), offline indicator state, offline session start.
+git add apps/frontend/package.json package-lock.json apps/frontend/.gitignore apps/frontend/eslint.config.mjs apps/frontend/next.config.ts apps/frontend/public/manifest.json apps/frontend/public/icons apps/frontend/scripts apps/frontend/src/app/manifest.ts apps/frontend/src/app/layout.tsx apps/frontend/src/app/offline apps/frontend/src/components/pwa/service-worker-registrar.tsx apps/frontend/src/components/pwa/install-button.tsx apps/frontend/src/components/providers.tsx apps/frontend/src/components/layout/app-header.tsx apps/frontend/src/lib/offline/install.ts apps/frontend/src/lib/offline/connectivity.ts apps/frontend/src/lib/offline/session-snapshot.ts apps/frontend/src/lib/auth/token-store.ts apps/frontend/src/lib/http-client.ts apps/frontend/src/components/auth/auth-provider.tsx
+git commit -m "feat: add PWA manifest and service worker caching"
+
+git add apps/frontend/src/lib/offline/db.ts apps/frontend/src/lib/offline/queue.ts apps/frontend/src/lib/transactions/types.ts "apps/frontend/src/app/(app)/transactions/transaction-form.tsx"
+git commit -m "feat: add offline transaction queue with Dexie"
+
+git add apps/frontend/src/lib/offline/sync.ts apps/frontend/src/components/pwa/sync-manager.tsx "apps/frontend/src/app/(app)/layout.tsx"
+git commit -m "feat: implement warm-up ping and queue flush with backoff retry"
+
+git add apps/backend/src/modules/transactions/transactions.service.ts apps/backend/src/modules/transactions/transactions.controller.ts apps/backend/test/transactions.e2e-spec.ts
+git commit -m "feat: add backend idempotency check for offline transaction sync"
+
+git add apps/frontend/src/components/pwa/offline-banner.tsx "apps/frontend/src/app/(app)/transactions/offline-queue.tsx" "apps/frontend/src/app/(app)/transactions/page.tsx"
+git commit -m "feat: implement closed-cycle rejection handling for offline transactions"
+
+git add GIT_GUIDE.md
+git commit -m "docs: update git guide for stage 9"
+```
+
+### Verification (done before merging)
+- Backend e2e on `biocost_test` (3 new, 123 total) + unit (53):
+  - Queue sync (`X-Offline-Sync: true`) → 201 + `SINCRONIZADA`; a resend
+    of the same `offlineUuid` → 200 with the same record; online creates
+    keep `syncStatus` null.
+  - Queued transaction for a closed cycle → 409 with the cycle's name.
+  - Resend after the cycle closed still returns the already-synced record.
+- Real Chrome run (persistent profile; servers stopped to cut the service
+  worker's network too), 32/32 checks:
+  - Installable: SW active, manifest without errors, no installability
+    errors, install button, installed through Chrome (CDP `PWA.install`).
+  - Offline reload served by the SW; offline banner with last-updated
+    timestamp; cached history and inventory.
+  - 4 offline creates queued in IndexedDB (`PENDIENTE`, client UUIDs);
+    one deleted locally and never sent.
+  - Reconnect: `GET /health` before the first POST; a 503 item backs off
+    (retried ≥5 s later) without blocking the others; the closed-cycle item
+    is `RECHAZADA` with its reason and kept after reload for its creator;
+    the item whose UUID already reached the server is not duplicated.
+  - Mobile without horizontal scroll; rejected item discarded by its creator.
+
+### Push
+```
+git push -u origin feat/stage-9-pwa-offline
+```
+
+### Merge into develop, then delete the branch
+```
+gh pr create --base develop --head feat/stage-9-pwa-offline
+gh pr merge --merge
+git checkout develop
+git pull origin develop
+git push origin --delete feat/stage-9-pwa-offline
+git branch -d feat/stage-9-pwa-offline
+```
+
 ## Final release — develop → main
 Only after Stage 12, with everything tested:
 ```

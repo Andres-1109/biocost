@@ -53,6 +53,8 @@ import type {
   TransactionFilters,
   TransactionType,
 } from "@/lib/transactions/types";
+import { useConnectivity } from "@/lib/offline/connectivity";
+import { OfflineQueue } from "./offline-queue";
 import { TransactionForm } from "./transaction-form";
 
 const ALL = "ALL";
@@ -87,6 +89,8 @@ export default function TransactionsPage() {
   const { membership } = useAuth();
   const isAdmin = membership?.role === "ADMIN";
   const queryClient = useQueryClient();
+  // Offline only creating is allowed (Section 7): no edit/delete.
+  const { offline } = useConnectivity();
 
   const [filters, setFilters] = useState<TransactionFilters>({
     limit: PAGE,
@@ -156,6 +160,8 @@ export default function TransactionsPage() {
         </div>
         {newButton}
       </div>
+
+      <OfflineQueue />
 
       {list.data?.soloPropias ? (
         <Alert>
@@ -369,6 +375,12 @@ export default function TransactionsPage() {
                                 variant="ghost"
                                 size="icon-sm"
                                 aria-label="Editar"
+                                disabled={offline}
+                                title={
+                                  offline
+                                    ? "Editar requiere conexión"
+                                    : undefined
+                                }
                                 onClick={() => setForm({ transaction: t })}
                               >
                                 <Pencil />
@@ -377,6 +389,12 @@ export default function TransactionsPage() {
                                 variant="ghost"
                                 size="icon-sm"
                                 aria-label="Eliminar"
+                                disabled={offline}
+                                title={
+                                  offline
+                                    ? "Eliminar requiere conexión"
+                                    : undefined
+                                }
                                 onClick={() => {
                                   setDeleteError(null);
                                   setToDelete(t);

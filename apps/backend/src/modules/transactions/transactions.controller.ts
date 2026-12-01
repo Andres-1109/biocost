@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
   HttpCode,
   HttpStatus,
   Param,
@@ -10,7 +11,9 @@ import {
   Patch,
   Post,
   Query,
+  Res,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import type { ActiveMembership } from '../../common/auth/auth.types.js';
 import {
   CurrentMembership,
@@ -61,13 +64,27 @@ export class TransactionsController {
     return this.transactions.get(actor(u, m), id);
   }
 
+  /**
+   * Also the offline-sync endpoint (HU-29/30): the PWA queue sends
+   * `X-Offline-Sync: true` plus the `offlineUuid` idempotency key. A replay
+   * of an already-processed UUID answers 200 with the existing record
+   * instead of 201.
+   */
   @Post()
-  create(
+  async create(
     @CurrentUser() u: CurrentUserData,
     @CurrentMembership() m: ActiveMembership,
     @Body() dto: CreateTransactionDto,
+    @Headers('x-offline-sync') offlineSync: string | undefined,
+    @Res({ passthrough: true }) res: Response,
   ) {
-    return this.transactions.create(actor(u, m), dto);
+    const { transaction, replayed } = await this.transactions.create(
+      actor(u, m),
+      dto,
+      { fromOfflineQueue: offlineSync === 'true' },
+    );
+    if (replayed) res.status(HttpStatus.OK);
+    return transaction;
   }
 
   @Patch(':id')

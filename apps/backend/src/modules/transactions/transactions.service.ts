@@ -52,6 +52,7 @@ import {
   UpdateTransactionDto,
 } from './dto/transaction.dto.js';
 import {
+  SyncStatus,
   Transaction,
   TransactionCategory,
 } from './entities/transaction.entity.js';
@@ -180,10 +181,17 @@ export class TransactionsService {
 
   // --- Create (HU-14, HU-15, HU-20) ----------------------------------------
 
+  /**
+   * `fromOfflineQueue`: sent by the PWA's offline queue (HU-29), stored as
+   * SINCRONIZADA. `replayed` is true when the offlineUuid was already
+   * processed (HU-30): the existing record is returned and nothing is
+   * created — even if its cycle has been closed since.
+   */
   async create(
     actor: Actor,
     dto: CreateTransactionDto,
-  ): Promise<TransactionView> {
+    options: { fromOfflineQueue?: boolean } = {},
+  ): Promise<{ transaction: TransactionView; replayed: boolean }> {
     const rule = CATEGORY_RULES[dto.categoria];
     if (dto.type && dto.type !== rule.type) {
       throw new BadRequestException(
@@ -191,6 +199,7 @@ export class TransactionsService {
       );
     }
 
+    let replayed = false;
     try {
       const id = await this.dataSource.transaction(async (manager) => {
         if (dto.offlineUuid) {
@@ -199,7 +208,10 @@ export class TransactionsService {
             actor.companyId,
             dto.offlineUuid,
           );
-          if (existing) return existing.id;
+          if (existing) {
+            replayed = true;
+            return existing.id;
+          }
         }
 
         const draft: Draft = {
@@ -226,7 +238,10 @@ export class TransactionsService {
           type: rule.type,
           registradoPorUserId: actor.userId,
           offlineUuid: dto.offlineUuid ?? null,
-          syncStatus: null,
+          syncStatus:
+            options.fromOfflineQueue && dto.offlineUuid
+              ? SyncStatus.SINCRONIZADA
+              : null,
         });
 
         if (rule.purchaseLot) await this.openLot(manager, actor.companyId, tx);
@@ -242,7 +257,7 @@ export class TransactionsService {
         );
         return tx.id;
       });
-      return this.get(actor, id);
+      return { transaction: await this.get(actor, id), replayed };
     } catch (error) {
       // Same offline UUID submitted twice at once: return the winner.
       if (dto.offlineUuid && isUniqueViolation(error)) {
@@ -251,7 +266,12 @@ export class TransactionsService {
           actor.companyId,
           dto.offlineUuid,
         );
-        if (existing) return this.get(actor, existing.id);
+        if (existing) {
+          return {
+            transaction: await this.get(actor, existing.id),
+            replayed: true,
+          };
+        }
       }
       throw error;
     }

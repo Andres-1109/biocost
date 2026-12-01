@@ -3,7 +3,15 @@ import axios, {
   AxiosInstance,
   InternalAxiosRequestConfig,
 } from "axios";
-import { getAccessToken, setAccessToken } from "@/lib/auth/token-store";
+import {
+  getAccessToken,
+  getActiveMembershipId,
+  setAccessToken,
+} from "@/lib/auth/token-store";
+import {
+  reportApiResponse,
+  reportNetworkFailure,
+} from "@/lib/offline/connectivity";
 
 // Render's free tier sleeps after ~15 min idle; a cold start can take 30-60s.
 export const REQUEST_TIMEOUT_MS = 60_000;
@@ -110,6 +118,16 @@ export function onSessionRefreshed(listener: SessionListener): () => void {
 }
 
 let refreshInFlight: Promise<string | null> | null = null;
+let lastRefreshUnreachable = false;
+
+/**
+ * True when the last refresh got no answer at all (offline / server down),
+ * as opposed to the server rejecting the session. The app keeps an offline
+ * session in the first case instead of signing the user out.
+ */
+export function lastRefreshWasUnreachable(): boolean {
+  return lastRefreshUnreachable;
+}
 
 /**
  * Exchanges the refresh cookie for a new access token. Concurrent callers
@@ -119,13 +137,18 @@ export function refreshSession(): Promise<string | null> {
   refreshInFlight ??= httpClient
     .post<ApiSuccess<{ accessToken: string }>>("/auth/refresh")
     .then(({ data }) => {
+      lastRefreshUnreachable = false;
       setAccessToken(data.data.accessToken);
       sessionListeners.forEach((listener) => listener(data.data));
       return data.data.accessToken;
     })
-    .catch(() => {
+    .catch((error: unknown) => {
       setAccessToken(null);
-      sessionListeners.forEach((listener) => listener(null));
+      lastRefreshUnreachable = axios.isAxiosError(error) && !error.response;
+      // Unreachable is not "signed out": nothing to broadcast.
+      if (!lastRefreshUnreachable) {
+        sessionListeners.forEach((listener) => listener(null));
+      }
       return null;
     })
     .finally(() => {
@@ -149,17 +172,21 @@ export function createHttpClient(baseURL?: string): AxiosInstance {
     if (token && !config.headers.Authorization) {
       config.headers.Authorization = `Bearer ${token}`;
     }
+    const membershipId = getActiveMembershipId();
+    if (membershipId) config.headers["X-Biocost-Membership"] = membershipId;
     return config;
   });
 
   client.interceptors.response.use(
     (response) => {
       stopTracking(response.config);
+      reportApiResponse(response.data);
       return response;
     },
     async (error: AxiosError) => {
       const config = error.config as RetryableConfig | undefined;
       stopTracking(config);
+      if (!error.response) reportNetworkFailure();
 
       if (config && !config._retried && isRetryable(error)) {
         config._retried = true;

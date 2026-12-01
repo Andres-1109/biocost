@@ -806,6 +806,69 @@ describe('Transactions & cycle closing (e2e)', () => {
       expect(rows[0].n).toBe(1);
       s.offlineTx = a.body.data.id;
     });
+
+    const offlineSync = (body: object) =>
+      A().post('/transactions').set('X-Offline-Sync', 'true').send(body);
+
+    it('queue sync: 201 + SINCRONIZADA, a resend answers 200 with the same record', async () => {
+      const body = {
+        categoria: 'TRANSPORTE',
+        cycleId: s.c1,
+        monto: 45_000,
+        fecha: '2026-03-07',
+        offlineUuid: randomUUID(),
+      };
+      const first = await offlineSync(body);
+      expect(first.status).toBe(201);
+      expect(first.body.data).toMatchObject({
+        syncStatus: 'SINCRONIZADA',
+        offlineUuid: body.offlineUuid,
+      });
+      const resend = await offlineSync(body);
+      expect(resend.status).toBe(200);
+      expect(resend.body.data.id).toBe(first.body.data.id);
+
+      // Online creation (no queue header) keeps syncStatus null.
+      const online = await tx({ ...body, offlineUuid: undefined });
+      expect(online.body.data.syncStatus).toBeNull();
+    });
+
+    it('a queued transaction for a cycle closed meanwhile is rejected (409)', async () => {
+      const res = await offlineSync({
+        categoria: 'SERVICIOS',
+        cycleId: s.closed,
+        monto: 10_000,
+        fecha: '2026-03-07',
+        offlineUuid: randomUUID(),
+      });
+      expect(res.status).toBe(409);
+      expect(res.body.message).toMatch(/Ciclo cerrado.*ya está cerrado/);
+    });
+
+    it('a resend after the cycle closed still returns the already-synced record', async () => {
+      const farm = (await A().get('/farms')).body.data[0].id;
+      const c = (
+        await A().post('/cycles', {
+          farmId: farm,
+          name: 'Cierra tras sincronizar',
+          fechaSiembra: '2026-01-01',
+        })
+      ).body.data.id;
+      const body = {
+        categoria: 'SERVICIOS',
+        cycleId: c,
+        monto: 20_000,
+        fecha: '2026-01-05',
+        offlineUuid: randomUUID(),
+      };
+      const first = await offlineSync(body);
+      expect(first.status).toBe(201);
+      await A().patch(`/cycles/${c}/close`, { fechaCosecha: '2026-01-06' });
+      // The response was lost; the queue retries with the same UUID.
+      const resend = await offlineSync(body);
+      expect(resend.status).toBe(200);
+      expect(resend.body.data.id).toBe(first.body.data.id);
+    });
   });
 
   // -------------------------------------------------------------------------

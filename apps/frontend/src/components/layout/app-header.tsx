@@ -15,6 +15,7 @@ import {
 import { toast } from "sonner";
 import { useAuth } from "@/components/auth/auth-provider";
 import { ROLE_LABEL } from "@/components/auth/membership-list";
+import { InstallButton } from "@/components/pwa/install-button";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -140,16 +141,14 @@ export function AppHeader() {
           )}
         </nav>
 
+        <div className="ml-auto">
+          <InstallButton />
+        </div>
+
         {/* User menu */}
         <DropdownMenu>
           <DropdownMenuTrigger
-            render={
-              <Button
-                variant="ghost"
-                className="ml-auto"
-                aria-label="Menú de usuario"
-              />
-            }
+            render={<Button variant="ghost" aria-label="Menú de usuario" />}
           >
             <UserRound data-icon="inline-start" />
             <span className="hidden max-w-40 truncate sm:inline">

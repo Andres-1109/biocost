@@ -81,4 +81,6 @@ export interface TransactionInput {
   fecha?: string;
   descripcion?: string | null;
   facturaUrl?: string | null;
+  /** Idempotency key (HU-30); create only. */
+  offlineUuid?: string;
 }
