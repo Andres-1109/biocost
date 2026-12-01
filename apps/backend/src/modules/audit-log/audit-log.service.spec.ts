@@ -20,6 +20,7 @@ describe('AuditLogService', () => {
 
     await service.log({
       userId: 'u1',
+      companyId: 'c1',
       action: AuditAction.UPDATE,
       entityName: 'Transaction',
       entityId: 't1',
@@ -44,6 +45,7 @@ describe('AuditLogService', () => {
 
     await service.log({
       userId: 'u1',
+      companyId: 'c1',
       action: AuditAction.CREATE,
       entityName: 'Farm',
       entityId: 'f1',
@@ -66,6 +68,7 @@ describe('AuditLogService', () => {
     await service.log(
       {
         userId: 'u1',
+        companyId: 'c1',
         action: AuditAction.DELETE,
         entityName: 'Transaction',
         entityId: 't1',

@@ -879,6 +879,7 @@ export class TransactionsService {
     return this.audit.log(
       {
         userId: actor.userId,
+        companyId: actor.companyId,
         action,
         entityName: 'Transaction',
         entityId,

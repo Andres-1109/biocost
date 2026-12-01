@@ -191,6 +191,7 @@ export class FishStockService {
       await this.audit.log(
         {
           userId: actor.userId,
+          companyId: actor.companyId,
           action: AuditAction.ADJUST,
           entityName: 'ExistenciaPez',
           entityId: `${cycle.id}:${especie.id}`,

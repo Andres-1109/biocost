@@ -231,6 +231,7 @@ export class MembershipsService {
     return this.audit.log(
       {
         userId: actor.userId,
+        companyId: membership.companyId,
         action,
         entityName: ENTITY,
         entityId: membership.id,

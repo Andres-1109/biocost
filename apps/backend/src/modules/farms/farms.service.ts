@@ -147,6 +147,7 @@ export class FarmsService {
     return this.audit.log(
       {
         userId: actor.userId,
+        companyId: actor.companyId,
         action,
         entityName: ENTITY,
         entityId: farm.id,

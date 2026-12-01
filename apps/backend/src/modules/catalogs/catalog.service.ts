@@ -300,6 +300,7 @@ export abstract class CatalogService<T extends CatalogEntity> {
     return this.audit.log(
       {
         userId: actor.userId,
+        companyId: actor.companyId,
         action,
         entityName: this.config.entityName,
         entityId: item.id,

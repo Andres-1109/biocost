@@ -49,6 +49,7 @@ const SCREENS = [
   "/companies",
   "/operators",
   "/settings",
+  "/audit",
 ];
 
 for (const entry of readdirSync(publicDir)) {

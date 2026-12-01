@@ -88,6 +88,7 @@ export class CompaniesService {
       await this.audit.log(
         {
           userId: actor.userId,
+          companyId: saved.id,
           action: AuditAction.UPDATE,
           entityName: 'Company',
           entityId: saved.id,

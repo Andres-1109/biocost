@@ -27,13 +27,29 @@ const dateTime = new Intl.DateTimeFormat("es-CO", {
  * (HU-30): a trace kept server-side so nothing is lost if the operator's
  * device is. They were never applied — no total includes them.
  */
-export function OfflineRejectionsAdmin() {
+export function OfflineRejectionsAdmin({
+  showEmpty = false,
+}: {
+  /** In the audit screen an empty list is shown as such, not hidden. */
+  showEmpty?: boolean;
+}) {
   const rejections = useQuery({
     queryKey: [...TRANSACTIONS_QUERY_KEY, "offline-rejections"],
     queryFn: transactionsApi.offlineRejections,
   });
   const items = rejections.data ?? [];
-  if (items.length === 0) return null;
+  if (items.length === 0) {
+    return showEmpty && rejections.isSuccess ? (
+      <Card>
+        <CardContent>
+          <p className="text-sm text-muted-foreground">
+            Ninguna transacción registrada sin conexión ha sido rechazada al
+            sincronizar.
+          </p>
+        </CardContent>
+      </Card>
+    ) : null;
+  }
 
   return (
     <Card data-testid="offline-rejections-admin">

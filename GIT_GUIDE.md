@@ -669,6 +669,75 @@ git push origin --delete fix/offline-rejections-admin-trace
 git branch -d fix/offline-rejections-admin-trace
 ```
 
+## Stage 10 — Audit Trail Finalization & Seed Data (HU-32, HU-33)
+
+### Branch (from develop)
+```
+git checkout develop
+git pull origin develop
+git checkout -b feat/stage-10-audit-seed
+```
+
+### Commits
+```
+# GET /audit-log (admin only, filterable, paginated). audit_logs gets a
+# companyId (every writer now sets it; the migration backfills older rows
+# from the audited entity) so an admin only reads their own company.
+git add apps/backend/src/modules/audit-log apps/backend/src/database/migrations/1796092382537-AddAuditLogCompany.ts apps/backend/src/modules/catalogs/catalog.service.ts apps/backend/src/modules/companies/companies.service.ts apps/backend/src/modules/cycles/cycles.service.ts apps/backend/src/modules/farms/farms.service.ts apps/backend/src/modules/fish-stock/fish-stock.service.ts apps/backend/src/modules/inventory/inventory.service.ts apps/backend/src/modules/memberships/memberships.service.ts apps/backend/src/modules/transactions/transactions.service.ts apps/backend/test/audit-log.e2e-spec.ts
+git commit -m "feat: add audit log query endpoint"
+
+# npm run seed (root or apps/backend)
+git add apps/backend/src/database/seeds/seed.ts apps/backend/package.json package.json
+git commit -m "feat: add idempotent database seed script"
+
+git add "apps/frontend/src/app/(app)/audit" apps/frontend/src/lib/audit "apps/frontend/src/app/(app)/transactions/offline-rejections-admin.tsx" apps/frontend/src/components/layout/app-header.tsx apps/frontend/scripts/build-sw.mjs
+git commit -m "feat: add audit log viewer screen"
+
+git add GIT_GUIDE.md
+git commit -m "docs: update git guide for stage 10"
+```
+
+### Verification (done before merging)
+- Seed run twice on the dev database: the first run created 2 users,
+  1 company, 2 memberships, 1 farm, 4 proveedores, 2 especies, 2 tipos de
+  servicio, 4 insumos, 2 cycles, 19 transactions (all 11 categories),
+  6 FIFO consumptions, 2 fish losses, 1 adjustment and 1 cycle close.
+  The second run created nothing: identical row counts in 17 tables,
+  audit_logs and refresh_tokens included.
+- Seeded figures match a hand calculation:
+  - closed cycle: ingresos 18.140.000, egresos 6.179.000 (incl.
+    FIFO across two lots), utilidad 11.961.000, margen 65,94 %;
+  - two insumos in low-stock alert.
+- The seed's 44 operations appear in the audit trail, attributed to the
+  demo admin (34) and the demo operator (10).
+- Backend e2e 128/128 (4 new: company isolation, before/after values,
+  user/entity/action/date filters, pagination, admin only, validation) +
+  unit 53/53.
+- Real Chrome, 16/16 checks:
+  - the demo credentials sign in;
+  - the audit screen shows the 44 seed entries;
+  - user, action, entity and date filters work;
+  - the before/after diff highlights changes (stock 20 → 18,
+    ACTIVO → CERRADO with the totals);
+  - the offline-rejections tab works;
+  - mobile without horizontal scroll;
+  - the operator has neither the link nor access.
+
+### Push
+```
+git push -u origin feat/stage-10-audit-seed
+```
+
+### Merge into develop, then delete the branch
+```
+gh pr create --base develop --head feat/stage-10-audit-seed
+gh pr merge --merge
+git checkout develop
+git pull origin develop
+git push origin --delete feat/stage-10-audit-seed
+git branch -d feat/stage-10-audit-seed
+```
+
 ## Final release — develop → main
 Only after Stage 12, with everything tested:
 ```

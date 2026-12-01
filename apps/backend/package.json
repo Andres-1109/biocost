@@ -23,7 +23,8 @@
     "migration:generate": "nest build && typeorm -d dist/database/data-source.js migration:generate",
     "migration:create": "typeorm migration:create",
     "migration:run": "nest build && typeorm -d dist/database/data-source.js migration:run",
-    "migration:revert": "nest build && typeorm -d dist/database/data-source.js migration:revert"
+    "migration:revert": "nest build && typeorm -d dist/database/data-source.js migration:revert",
+    "seed": "nest build && node dist/database/seeds/seed.js"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1181.0",
