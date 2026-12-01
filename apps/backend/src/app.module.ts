@@ -9,6 +9,7 @@ import { AuditLogModule } from './modules/audit-log/audit-log.module.js';
 import { CatalogsModule } from './modules/catalogs/catalogs.module.js';
 import { CompaniesModule } from './modules/companies/companies.module.js';
 import { CyclesModule } from './modules/cycles/cycles.module.js';
+import { DashboardModule } from './modules/dashboard/dashboard.module.js';
 import { EmailModule } from './modules/email/email.module.js';
 import { FarmsModule } from './modules/farms/farms.module.js';
 import { FileStorageModule } from './modules/file-storage/file-storage.module.js';
@@ -41,6 +42,7 @@ import { TransactionsModule } from './modules/transactions/transactions.module.j
     InventoryModule,
     FishStockModule,
     TransactionsModule,
+    DashboardModule,
     HealthModule,
   ],
 })
