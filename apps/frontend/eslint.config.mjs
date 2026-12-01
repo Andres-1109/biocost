@@ -12,7 +12,17 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Generated service worker + vendored Workbox runtime.
+    "public/sw.js",
+    "public/workbox-v*/**",
   ]),
+  {
+    // Service worker source: plain JS in the worker global scope.
+    files: ["scripts/sw-template.js"],
+    languageOptions: {
+      globals: { self: "readonly", caches: "readonly", workbox: "readonly" },
+    },
+  },
 ]);
 
 export default eslintConfig;
