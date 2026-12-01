@@ -84,3 +84,21 @@ export interface TransactionInput {
   /** Idempotency key (HU-30); create only. */
   offlineUuid?: string;
 }
+
+/** Server trace of an offline transaction refused at sync (HU-30). */
+export interface OfflineRejection {
+  id: string;
+  offlineUuid: string;
+  rejectedAt: string;
+  userId: string;
+  registradoPor: string | null;
+  cycleId: string | null;
+  cycleName: string | null;
+  categoria: TransactionCategory;
+  categoriaLabel: string;
+  monto: number;
+  fecha: string;
+  reason: string;
+  statusCode: number;
+  descripcion: string | null;
+}

@@ -1,5 +1,6 @@
 import { httpClient, type ApiSuccess } from "@/lib/http-client";
 import type {
+  OfflineRejection,
   Transaction,
   TransactionFilters,
   TransactionInput,
@@ -25,6 +26,9 @@ export const transactionsApi = {
   update: (id: string, body: TransactionInput) =>
     unwrap<Transaction>(httpClient.patch(`/transactions/${id}`, body)),
   remove: (id: string) => httpClient.delete(`/transactions/${id}`),
+  /** Admin only: offline creates the server refused at sync (HU-30). */
+  offlineRejections: () =>
+    unwrap<OfflineRejection[]>(httpClient.get("/offline-rejections")),
 };
 
 export const TRANSACTIONS_QUERY_KEY = ["transactions"];

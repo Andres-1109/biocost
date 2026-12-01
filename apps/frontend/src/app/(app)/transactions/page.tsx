@@ -55,6 +55,7 @@ import type {
 } from "@/lib/transactions/types";
 import { useConnectivity } from "@/lib/offline/connectivity";
 import { OfflineQueue } from "./offline-queue";
+import { OfflineRejectionsAdmin } from "./offline-rejections-admin";
 import { TransactionForm } from "./transaction-form";
 
 const ALL = "ALL";
@@ -162,6 +163,7 @@ export default function TransactionsPage() {
       </div>
 
       <OfflineQueue />
+      {isAdmin ? <OfflineRejectionsAdmin /> : null}
 
       {list.data?.soloPropias ? (
         <Alert>
