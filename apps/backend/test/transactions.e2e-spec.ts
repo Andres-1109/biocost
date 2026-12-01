@@ -845,6 +845,85 @@ describe('Transactions & cycle closing (e2e)', () => {
       expect(res.body.message).toMatch(/Ciclo cerrado.*ya está cerrado/);
     });
 
+    it('a rejection leaves a trace for the admin that touches no total', async () => {
+      const cycleBefore = (await A().get(`/cycles/${s.closed}`)).body.data;
+      const kpisBefore = (await A().get(`/dashboard/kpis?cycleId=${s.closed}`))
+        .body.data.kpis;
+      const allBefore = (await A().get('/dashboard/kpis?scope=TODOS')).body.data
+        .kpis;
+      const txCountBefore = (
+        await ds.query(`SELECT COUNT(*)::int AS n FROM transactions`)
+      )[0].n;
+
+      const body = {
+        categoria: 'VENTA_PESCADO',
+        cycleId: s.closed,
+        especieId: s.mojarra,
+        cantidadPeces: 50,
+        cantidad: 80,
+        unidad: 'kg',
+        monto: 960_000,
+        fecha: '2026-03-08',
+        descripcion: 'Venta en el muelle sin señal',
+        offlineUuid: randomUUID(),
+      };
+      // Sent by the operator's queue, retried once (same UUID).
+      const op = api(s.tokenOp);
+      const sync = () =>
+        op.post('/transactions').set('X-Offline-Sync', 'true').send(body);
+      expect((await sync()).status).toBe(409);
+      expect((await sync()).status).toBe(409);
+      // An online (non-queue) refusal is not an offline rejection.
+      expect(
+        (await tx({ ...body, offlineUuid: randomUUID() }, s.tokenOp)).status,
+      ).toBe(409);
+
+      const list = await A().get('/offline-rejections');
+      expect(list.status).toBe(200);
+      const mine = list.body.data.filter(
+        (r: { offlineUuid: string }) => r.offlineUuid === body.offlineUuid,
+      );
+      expect(mine).toEqual([
+        expect.objectContaining({
+          registradoPor: 'Olga Op',
+          cycleId: s.closed,
+          cycleName: 'Ciclo cerrado',
+          categoria: 'VENTA_PESCADO',
+          categoriaLabel: 'Venta de pescado',
+          monto: 960_000,
+          fecha: '2026-03-08',
+          statusCode: 409,
+          descripcion: 'Venta en el muelle sin señal',
+          reason: expect.stringMatching(/ya está cerrado/),
+          rejectedAt: expect.any(String),
+        }),
+      ]);
+      expect(
+        list.body.data.filter((r: { monto: number }) => r.monto === 960_000),
+      ).toHaveLength(1);
+
+      // Admin only.
+      expect((await op.get('/offline-rejections')).status).toBe(403);
+
+      // No financial figure moved.
+      const cycleAfter = (await A().get(`/cycles/${s.closed}`)).body.data;
+      expect(cycleAfter).toMatchObject({
+        totalIngresos: cycleBefore.totalIngresos,
+        totalEgresos: cycleBefore.totalEgresos,
+        utilidadNeta: cycleBefore.utilidadNeta,
+        margen: cycleBefore.margen,
+      });
+      expect(
+        (await A().get(`/dashboard/kpis?cycleId=${s.closed}`)).body.data.kpis,
+      ).toEqual(kpisBefore);
+      expect(
+        (await A().get('/dashboard/kpis?scope=TODOS')).body.data.kpis,
+      ).toEqual(allBefore);
+      expect(
+        (await ds.query(`SELECT COUNT(*)::int AS n FROM transactions`))[0].n,
+      ).toBe(txCountBefore);
+    });
+
     it('a resend after the cycle closed still returns the already-synced record', async () => {
       const farm = (await A().get('/farms')).body.data[0].id;
       const c = (
