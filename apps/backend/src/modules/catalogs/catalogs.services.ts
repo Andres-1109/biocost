@@ -4,24 +4,8 @@ import { Especie } from './entities/especie.entity.js';
 import { Proveedor } from './entities/proveedor.entity.js';
 import { TipoServicio } from './entities/tipo-servicio.entity.js';
 
-/**
- * Price history for catalogs whose prices live on Transaction (Stage 7):
- * especies (ALEVINOS) and tipos de servicio (MANO_DE_OBRA/MANTENIMIENTO).
- * Until Transaction exists the endpoints answer with an explicit
- * "not available yet" instead of pretending the history is empty.
- */
-export interface PendingPriceHistory {
-  available: false;
-  reason: string;
-  entries: [];
-}
-
-export const PRICE_HISTORY_PENDING: PendingPriceHistory = {
-  available: false,
-  reason:
-    'El historial de precios se construye a partir de las transacciones, que aún no están habilitadas.',
-  entries: [],
-};
+// Price history of especies and tipos de servicio is built from
+// transactions: see PriceHistoryController in the transactions module.
 
 @Injectable()
 export class ProveedoresService extends CatalogService<Proveedor> {

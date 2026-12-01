@@ -18,7 +18,6 @@ import {
 import { MembershipRole } from '../memberships/entities/membership.entity.js';
 import {
   EspeciesService,
-  PRICE_HISTORY_PENDING,
   ProveedoresService,
   TiposServicioService,
 } from './catalogs.services.js';
@@ -142,17 +141,6 @@ export class EspeciesController {
     return this.service.get(m.companyId, id);
   }
 
-  /** HU-34 (alevinos price per fish): needs Transaction, Stage 7. */
-  @Get(':id/price-history')
-  @Roles(MembershipRole.ADMIN)
-  async priceHistory(
-    @CurrentMembership() m: ActiveMembership,
-    @Param('id', ParseUUIDPipe) id: string,
-  ) {
-    await this.service.get(m.companyId, id);
-    return PRICE_HISTORY_PENDING;
-  }
-
   @Post()
   create(
     @CurrentUser() u: CurrentUserData,
@@ -227,17 +215,6 @@ export class TiposServicioController {
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     return this.service.get(m.companyId, id);
-  }
-
-  /** HU-38 (price per unit of work): needs Transaction, Stage 7. */
-  @Get(':id/price-history')
-  @Roles(MembershipRole.ADMIN)
-  async priceHistory(
-    @CurrentMembership() m: ActiveMembership,
-    @Param('id', ParseUUIDPipe) id: string,
-  ) {
-    await this.service.get(m.companyId, id);
-    return PRICE_HISTORY_PENDING;
   }
 
   @Post()
