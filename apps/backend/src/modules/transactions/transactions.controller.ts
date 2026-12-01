@@ -5,6 +5,7 @@ import {
   Get,
   Headers,
   HttpCode,
+  HttpException,
   HttpStatus,
   Param,
   ParseUUIDPipe,
@@ -31,6 +32,7 @@ import {
   ListTransactionsQuery,
   UpdateTransactionDto,
 } from './dto/transaction.dto.js';
+import { OfflineRejectionsService } from './offline-rejections.service.js';
 import { TransactionsService } from './transactions.service.js';
 
 const actor = (user: CurrentUserData, membership: ActiveMembership) => ({
@@ -42,9 +44,16 @@ const actor = (user: CurrentUserData, membership: ActiveMembership) => ({
  * Everyone registers transactions; only admins edit or delete them, never
  * operators — not even their own (INSTRUCTIONS.md 4.2).
  */
+/** Same rule as the PWA queue: 4xx is final, except auth/timeout/throttle. */
+const isDefinitiveRejection = (status: number) =>
+  status >= 400 && status < 500 && ![401, 408, 425, 429].includes(status);
+
 @Controller('transactions')
 export class TransactionsController {
-  constructor(private readonly transactions: TransactionsService) {}
+  constructor(
+    private readonly transactions: TransactionsService,
+    private readonly rejections: OfflineRejectionsService,
+  ) {}
 
   @Get()
   list(
@@ -78,13 +87,33 @@ export class TransactionsController {
     @Headers('x-offline-sync') offlineSync: string | undefined,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const { transaction, replayed } = await this.transactions.create(
-      actor(u, m),
-      dto,
-      { fromOfflineQueue: offlineSync === 'true' },
-    );
-    if (replayed) res.status(HttpStatus.OK);
-    return transaction;
+    const fromOfflineQueue = offlineSync === 'true';
+    try {
+      const { transaction, replayed } = await this.transactions.create(
+        actor(u, m),
+        dto,
+        { fromOfflineQueue },
+      );
+      if (replayed) res.status(HttpStatus.OK);
+      return transaction;
+    } catch (error) {
+      // A definitive refusal of a queued offline transaction (e.g. its cycle
+      // closed meanwhile) leaves a server-side trace for the admin. The
+      // client still marks it RECHAZADA on the operator's device.
+      if (
+        fromOfflineQueue &&
+        error instanceof HttpException &&
+        isDefinitiveRejection(error.getStatus())
+      ) {
+        await this.rejections.record(
+          actor(u, m),
+          dto,
+          error.message,
+          error.getStatus(),
+        );
+      }
+      throw error;
+    }
   }
 
   @Patch(':id')
@@ -140,5 +169,20 @@ export class PriceHistoryController {
   ) {
     await this.tipos.get(m.companyId, id);
     return this.transactions.tipoServicioPriceHistory(m.companyId, id);
+  }
+}
+
+/**
+ * Offline transactions the server refused at sync time (HU-30): a trace for
+ * the admin, never part of any financial figure.
+ */
+@Controller('offline-rejections')
+export class OfflineRejectionsController {
+  constructor(private readonly rejections: OfflineRejectionsService) {}
+
+  @Get()
+  @Roles(MembershipRole.ADMIN)
+  list(@CurrentMembership() m: ActiveMembership) {
+    return this.rejections.list(m.companyId);
   }
 }
