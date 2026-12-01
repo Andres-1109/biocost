@@ -9,6 +9,7 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 import type { Proveedor } from '../../catalogs/entities/proveedor.entity.js';
+import type { Transaction } from '../../transactions/entities/transaction.entity.js';
 import type { Insumo } from './insumo.entity.js';
 
 /**
@@ -39,11 +40,16 @@ export class LoteInventario {
   proveedor: Proveedor;
 
   /**
-   * The purchase Transaction that created this lot. Nullable until Stage 7
-   * creates the transactions table and adds the foreign key.
+   * The purchase Transaction that created this lot (one lot per purchase).
+   * Nullable only for lots that predate the transactions table.
    */
+  @Index({ unique: true, where: '"transactionId" IS NOT NULL' })
   @Column({ type: 'uuid', nullable: true })
   transactionId: string | null;
+
+  @ManyToOne('Transaction', { onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'transactionId' })
+  transaction: Transaction | null;
 
   @Column({ type: 'numeric', precision: 14, scale: 3 })
   cantidadComprada: string;
