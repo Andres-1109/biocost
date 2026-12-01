@@ -141,6 +141,7 @@ Every authenticated request to a company-scoped resource must resolve the **acti
 ### 4.1 Cycle lifecycle
 - A `Cycle` can only receive new transactions while `status = ACTIVO`.
 - Closing a cycle (`ACTIVO → CERRADO`) computes and stores a snapshot: totalIngresos, totalEgresos, utilidadNeta, margen. This is a terminal transition — a closed cycle cannot reopen or receive new transactions.
+- **Role split (confirmed by the project owner):** either role (`ADMIN` or `OPERADOR`) can create a cycle — operators run the day-to-day pond work. Only `ADMIN` can close a cycle.
 - **Implementation note:** because the closing calculation depends on both `Transaction` (Stage 7) and `ConsumoInventario` (Stage 6) existing, the `Cycle` entity and its create/list endpoints are built in Stage 5, but the `PATCH /cycles/:id/close` endpoint's real financial snapshot formula is only finalized in Stage 7, once all its inputs exist. Stage 5 can stub the close endpoint (sets status + fechaCosecha only) and Stage 7 completes the calculation.
 
 ### 4.2 Edit/delete restrictions
