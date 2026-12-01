@@ -738,6 +738,75 @@ git push origin --delete feat/stage-10-audit-seed
 git branch -d feat/stage-10-audit-seed
 ```
 
+## Stage 11 — Testing
+
+### Branch (from develop)
+```
+git checkout develop
+git pull origin develop
+git checkout -b feat/stage-11-testing
+```
+
+### Commits
+Unit specs sit next to the file they test (`*.spec.ts`), with mocked
+repositories built from the shared fakes in `apps/backend/test/unit/fakes.ts`.
+The runner is Vitest, which the project has used since Stage 1. Its API
+matches Jest's, so the specs read like Jest + ts-jest.
+```
+# Cycles: ACTIVO → CERRADO, CERRADO is terminal, no writes on a closed cycle.
+# The closing snapshot sums FIFO consumption and leaves out raw purchases.
+git add apps/backend/test/unit/fakes.ts apps/backend/src/modules/cycles/cycles.service.spec.ts
+git commit -m "test: add cycle state transition tests"
+
+# Category → movement (purchase opens a lot; consumption is FIFO and never a
+# Transaction; adjustment never touches finance), FIFO through the service,
+# fish stock never negative, offline idempotency
+git add apps/backend/src/modules/transactions/category-rules.spec.ts apps/backend/src/modules/transactions/transactions.service.spec.ts apps/backend/src/modules/inventory/inventory.service.spec.ts apps/backend/src/modules/fish-stock/fish-stock.service.spec.ts
+git commit -m "test: add inventory movement and transaction tests"
+
+# Guards (token-scoped company, forged/foreign tokens, roles) and the login
+# rate limit through AuthService.login (5 failures → the 6th is a 429)
+git add apps/backend/src/common/guards/tenancy-guards.spec.ts apps/backend/src/modules/auth/auth.service.spec.ts
+git commit -m "test: add multi-tenancy scoping and rate limiting tests"
+
+git add GIT_GUIDE.md
+git commit -m "docs: update git guide for stage 11"
+```
+
+### Run the tests
+```
+cd apps/backend
+npm test            # unit (mocked persistence, no database needed)
+npm run test:e2e    # e2e against a fresh biocost_test database (Docker Postgres)
+```
+
+### Verification (done before merging)
+- Unit: 133/133 (53 → 133, 80 new). E2e: 128/128 against a real Postgres.
+- Mutation check: each of these deliberate bugs made the new specs fail.
+  Every source file was restored afterwards.
+  - FIFO lot order flipped to newest-first
+  - cycle close without the consumption cost
+  - login limit raised to 6
+  - offlineUuid lookup skipped
+  - fish-stock `>=` guard removed
+  - MembershipGuard company check disabled
+- Lint and build pass for the backend and the frontend.
+
+### Push
+```
+git push -u origin feat/stage-11-testing
+```
+
+### Merge into develop, then delete the branch
+```
+gh pr create --base develop --head feat/stage-11-testing
+gh pr merge --merge
+git checkout develop
+git pull origin develop
+git push origin --delete feat/stage-11-testing
+git branch -d feat/stage-11-testing
+```
+
 ## Final release — develop → main
 Only after Stage 12, with everything tested:
 ```
