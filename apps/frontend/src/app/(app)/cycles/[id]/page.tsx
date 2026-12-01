@@ -28,6 +28,7 @@ import { httpClient, type ApiSuccess } from "@/lib/http-client";
 import { formatDate, formatMoney } from "@/lib/cycles/format";
 import type { Cycle } from "@/lib/cycles/types";
 import { fishQueryKey, fishStockApi } from "@/lib/inventory/api";
+import { FinancialSnapshot } from "../close-cycle-dialog";
 import { MortalityForm } from "./mortality-form";
 
 /** Cycle detail: live fish stock (HU-36), mortality (HU-37), consumptions. */
@@ -86,6 +87,21 @@ export default function CycleDetailPage() {
           </div>
         ) : null}
       </DataBoundary>
+
+      {cycle.data && !active ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Resultado del ciclo</CardTitle>
+            <CardDescription>
+              Calculado al cerrar el ciclo, el{" "}
+              {formatDate(cycle.data.fechaCosecha)}.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <FinancialSnapshot cycle={cycle.data} />
+          </CardContent>
+        </Card>
+      ) : null}
 
       <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
         <Card>

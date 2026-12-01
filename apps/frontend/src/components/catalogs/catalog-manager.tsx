@@ -321,7 +321,8 @@ export function CatalogManager<T extends CatalogItem>({
 
       {hasPriceHistory ? (
         <PriceHistoryDialog
-          endpoint={endpoint}
+          // Only insumos, especies and tipos de servicio set hasPriceHistory.
+          endpoint={endpoint as Exclude<CatalogEndpoint, "proveedores">}
           item={history}
           onClose={() => setHistory(null)}
         />
