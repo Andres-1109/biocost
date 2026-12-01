@@ -15,7 +15,12 @@ import {
 } from "@/components/ui/dialog";
 import { FormField } from "@/components/ui/form-field";
 import { cyclesApi } from "@/lib/cycles/api";
-import { formatDate, today } from "@/lib/cycles/format";
+import {
+  formatDate,
+  formatMoney,
+  formatPercent,
+  today,
+} from "@/lib/cycles/format";
 import type { Cycle } from "@/lib/cycles/types";
 import { getErrorMessage } from "@/lib/http-client";
 import { CYCLES_QUERY_KEY } from "./create-cycle-dialog";
@@ -28,9 +33,69 @@ interface CloseCycleDialogProps {
 
 /**
  * Two steps in one dialog: confirm (with the harvest date), then show the
- * result. The financial figures are "pending" until the transactions module
- * computes the cycle's closing snapshot.
+ * closing snapshot the server computed (HU-12).
  */
+/**
+ * The closing snapshot: ingresos, egresos (direct cycle costs + FIFO cost of
+ * the insumos consumed — never the raw purchases), utilidad and margen.
+ */
+export function FinancialSnapshot({ cycle }: { cycle: Cycle }) {
+  if (cycle.financialsPending) {
+    // Only cycles closed before the real calculation existed.
+    return (
+      <Alert>
+        <Hourglass />
+        <AlertTitle>Resumen financiero no disponible</AlertTitle>
+        <AlertDescription>
+          Este ciclo se cerró antes de que se calcularan los resultados.
+        </AlertDescription>
+      </Alert>
+    );
+  }
+  const utilidad = cycle.utilidadNeta ?? 0;
+  const rows = [
+    { label: "Ingresos", value: formatMoney(cycle.totalIngresos ?? 0) },
+    { label: "Egresos", value: formatMoney(cycle.totalEgresos ?? 0) },
+    {
+      label: "Utilidad neta",
+      value: formatMoney(utilidad),
+      tone: utilidad < 0 ? "text-destructive" : "text-emerald-700",
+    },
+    {
+      label: "Margen",
+      value:
+        cycle.margen === null ? "Sin ingresos" : formatPercent(cycle.margen),
+      tone:
+        cycle.margen === null
+          ? "text-muted-foreground"
+          : cycle.margen < 0
+            ? "text-destructive"
+            : "text-emerald-700",
+    },
+  ];
+  return (
+    <div className="space-y-2">
+      <dl className="grid grid-cols-2 gap-3 text-sm">
+        {rows.map((row) => (
+          <div key={row.label} className="rounded-lg border p-3">
+            <dt className="text-muted-foreground">{row.label}</dt>
+            <dd
+              className={`text-base font-semibold tabular-nums ${row.tone ?? ""}`}
+            >
+              {row.value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className="text-xs text-muted-foreground">
+        Los egresos incluyen los gastos del ciclo y el costo real del alimento y
+        los químicos que consumió (del lote más antiguo al más reciente); las
+        compras al inventario no se cargan directamente al ciclo.
+      </p>
+    </div>
+  );
+}
+
 export function CloseCycleDialog({ cycle, onClose }: CloseCycleDialogProps) {
   return (
     <Dialog
@@ -87,24 +152,7 @@ function CloseCycleFlow({
           </DialogDescription>
         </DialogHeader>
 
-        <Alert>
-          <Hourglass />
-          <AlertTitle>Resumen financiero pendiente</AlertTitle>
-          <AlertDescription>
-            Los ingresos, egresos, utilidad neta y margen de este ciclo aún no
-            están calculados. Se completarán cuando el registro de transacciones
-            esté habilitado.
-          </AlertDescription>
-        </Alert>
-
-        <dl className="grid grid-cols-2 gap-3 text-sm">
-          {["Ingresos", "Egresos", "Utilidad neta", "Margen"].map((label) => (
-            <div key={label} className="rounded-lg border p-3">
-              <dt className="text-muted-foreground">{label}</dt>
-              <dd className="font-medium">Pendiente</dd>
-            </div>
-          ))}
-        </dl>
+        <FinancialSnapshot cycle={closed} />
 
         <DialogFooter>
           <Button onClick={onClose}>Listo</Button>

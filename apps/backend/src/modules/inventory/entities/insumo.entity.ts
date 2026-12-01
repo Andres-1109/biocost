@@ -25,6 +25,9 @@ export type UnidadMedida = (typeof UNIDADES_MEDIDA)[number];
  * the decimal helpers.
  */
 @Entity('insumos')
+// GIN trigram index created by hand in a migration (TypeORM can't express
+// gin_trgm_ops); declared here only so schema generation leaves it alone.
+@Index('IDX_insumos_nombre_trgm', { synchronize: false })
 @Index(['companyId', 'nombreNormalizado'], { unique: true })
 export class Insumo extends CatalogEntity {
   @Column({ type: 'enum', enum: CategoriaInsumo, enumName: 'categoria_insumo' })

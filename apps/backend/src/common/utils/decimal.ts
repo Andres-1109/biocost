@@ -47,6 +47,29 @@ export function rescale(value: bigint, from: number, to: number): bigint {
   return adjusted / divisor;
 }
 
+/** Integer division rounded half away from zero (d must be non-zero). */
+export function divRound(n: bigint, d: bigint): bigint {
+  if (d === 0n) throw new Error('Division by zero');
+  const negative = n < 0n !== d < 0n;
+  const absN = n < 0n ? -n : n;
+  const absD = d < 0n ? -d : d;
+  const q = (absN * 2n + absD) / (absD * 2n);
+  return negative ? -q : q;
+}
+
+/**
+ * a / b at `scale` decimals, rounded half away from zero. `a` and `b` must
+ * share the same scale (e.g. both money at scale 2).
+ */
+export function ratio(a: bigint, b: bigint, scale: number): bigint {
+  return divRound(a * 10n ** BigInt(scale), b);
+}
+
+/** Unit price (scale 4) of a purchase: monto (scale 2) / cantidad (scale 3). */
+export function unitPrice(monto: bigint, cantidad: bigint): bigint {
+  return ratio(rescale(monto, MONEY_SCALE, QTY_SCALE), cantidad, PRICE_SCALE);
+}
+
 /** quantity × unit price, as money (scale 2), rounded half away from zero. */
 export function lineCost(quantity: bigint, unitPrice: bigint): bigint {
   return rescale(quantity * unitPrice, QTY_SCALE + PRICE_SCALE, MONEY_SCALE);

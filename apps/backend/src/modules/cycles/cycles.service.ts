@@ -8,6 +8,12 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, ILike, Repository } from 'typeorm';
 import type { ActiveMembership } from '../../common/auth/auth.types.js';
 import { todayInAppTimeZone } from '../../common/utils/dates.js';
+import {
+  fromScaled,
+  MONEY_SCALE,
+  ratio,
+  toScaled,
+} from '../../common/utils/decimal.js';
 import { AuditLogService } from '../audit-log/audit-log.service.js';
 import { AuditAction } from '../audit-log/entities/audit-log.entity.js';
 import { Farm } from '../farms/entities/farm.entity.js';
@@ -34,8 +40,8 @@ export interface CycleView {
   utilidadNeta: number | null;
   margen: number | null;
   /**
-   * True for a CERRADO cycle whose financial snapshot has not been computed
-   * yet. Stage 5 closes without calculating it; Stage 7 fills the totals in.
+   * True for a CERRADO cycle without a financial snapshot: only cycles
+   * closed by the Stage 5 stub, before the real calculation existed.
    */
   financialsPending: boolean;
   createdAt: Date;
@@ -173,10 +179,8 @@ export class CyclesService {
   }
 
   /**
-   * HU-12 (stub). ACTIVO → CERRADO is terminal. Sets the status and harvest
-   * date only; the financial snapshot (totalIngresos/Egresos, utilidadNeta,
-   * margen) stays null until Stage 7 computes it from Transaction and
-   * ConsumoInventario.
+   * HU-12. ACTIVO → CERRADO is terminal. Sets the harvest date and stores
+   * the financial snapshot computed by financialSnapshot().
    */
   async close(
     actor: Actor,
@@ -209,17 +213,78 @@ export class CyclesService {
       }
 
       const before = snapshot(cycle);
+      const totals = await this.financialSnapshot(manager, cycle.id);
       cycle.status = CycleStatus.CERRADO;
       cycle.fechaCosecha = fechaCosecha;
+      cycle.totalIngresos = Number(totals.totalIngresos);
+      cycle.totalEgresos = Number(totals.totalEgresos);
+      cycle.utilidadNeta = Number(totals.utilidadNeta);
+      cycle.margen = totals.margen === null ? null : Number(totals.margen);
       const saved = await manager.getRepository(Cycle).save(cycle);
-      await this.log(manager, actor, AuditAction.UPDATE, saved, before);
+      await this.audit.log(
+        {
+          userId: actor.userId,
+          action: AuditAction.UPDATE,
+          entityName: ENTITY,
+          entityId: saved.id,
+          previousValue: before,
+          newValue: { ...snapshot(saved), ...totals },
+        },
+        manager,
+      );
       return toView(saved, owned.farm.name);
     });
   }
 
   /**
-   * For anything that writes against a cycle (consumption, mortality and, in
-   * Stage 7, transactions): the cycle must belong to the company and be
+   * Closing snapshot (HU-12, INSTRUCTIONS.md 4.1/4.4), exact decimals:
+   * - totalIngresos = Σ INGRESO transactions of the cycle
+   * - totalEgresos  = Σ EGRESO transactions of the cycle (alevinos, mano de
+   *   obra, mantenimiento, servicios, transporte, otros) + Σ FIFO cost of the
+   *   insumos the cycle consumed. Insumo PURCHASES are never counted: they
+   *   carry no cycleId (enforced by a CHECK), only their consumption does.
+   * - utilidadNeta = ingresos − egresos; margen = utilidad / ingresos × 100
+   *   (null when there are no ingresos: a margin over zero is undefined).
+   * Runs under the close's FOR UPDATE lock, so no write can slip in.
+   */
+  private async financialSnapshot(manager: EntityManager, cycleId: string) {
+    const [money]: { ingresos: string; egresos: string }[] =
+      await manager.query(
+        `SELECT COALESCE(SUM(monto) FILTER (WHERE type = 'INGRESO'), 0)::text AS ingresos,
+              COALESCE(SUM(monto) FILTER (WHERE type = 'EGRESO'), 0)::text AS egresos
+         FROM transactions
+        WHERE "cycleId" = $1 AND "deletedAt" IS NULL`,
+        [cycleId],
+      );
+    const [consumo]: { costo: string }[] = await manager.query(
+      `SELECT COALESCE(SUM("costoCalculado"), 0)::text AS costo
+         FROM consumos_inventario WHERE "cycleId" = $1`,
+      [cycleId],
+    );
+
+    const ingresos = toScaled(money.ingresos, MONEY_SCALE);
+    const egresosDirectos = toScaled(money.egresos, MONEY_SCALE);
+    const costoConsumo = toScaled(consumo.costo, MONEY_SCALE);
+    const egresos = egresosDirectos + costoConsumo;
+    const utilidad = ingresos - egresos;
+
+    return {
+      totalIngresos: fromScaled(ingresos, MONEY_SCALE),
+      totalEgresos: fromScaled(egresos, MONEY_SCALE),
+      utilidadNeta: fromScaled(utilidad, MONEY_SCALE),
+      margen:
+        ingresos === 0n
+          ? null
+          : fromScaled(ratio(utilidad * 100n, ingresos, 4), 4),
+      // Kept in the audit entry to explain how totalEgresos was built.
+      egresosDirectos: fromScaled(egresosDirectos, MONEY_SCALE),
+      costoConsumoInsumos: fromScaled(costoConsumo, MONEY_SCALE),
+    };
+  }
+
+  /**
+   * For anything that writes against a cycle (consumption, mortality and
+   * transactions): the cycle must belong to the company and be
    * ACTIVO (INSTRUCTIONS.md 4.1). Takes a FOR SHARE lock on the cycle row, so
    * a concurrent close (FOR UPDATE) waits for this write or vice versa.
    */
@@ -241,7 +306,7 @@ export class CyclesService {
     if (!cycle) throw new NotFoundException('Ciclo no encontrado');
     if (cycle.status !== CycleStatus.ACTIVO) {
       throw new ConflictException(
-        `El ciclo «${cycle.name}» ya está cerrado y no admite nuevos registros`,
+        `El ciclo «${cycle.name}» ya está cerrado y no admite nuevos registros ni cambios`,
       );
     }
     return cycle;

@@ -52,10 +52,34 @@ export interface SearchResult<T extends CatalogItem> {
 export type CatalogEndpoint =
   "proveedores" | "especies" | "tipos-servicio" | "insumos";
 
-export interface PriceHistoryPending {
-  available: false;
-  reason: string;
-  entries: [];
+export interface EspeciePriceHistory {
+  available: true;
+  unidad: string;
+  entries: {
+    transactionId: string;
+    fecha: string;
+    monto: number;
+    cantidadPeces: number;
+    precioPorPez: number;
+    proveedorNombre: string | null;
+    cycleName: string | null;
+  }[];
+}
+
+export interface TipoServicioPriceHistory {
+  available: true;
+  unidad: string;
+  entries: {
+    transactionId: string;
+    fecha: string;
+    monto: number;
+    cantidad: number;
+    unidad: string | null;
+    precioPorUnidad: number;
+    proveedorNombre: string | null;
+    descripcion: string | null;
+    cycleName: string | null;
+  }[];
 }
 
 export interface InsumoPriceHistory {

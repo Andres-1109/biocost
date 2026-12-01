@@ -1,11 +1,14 @@
 import {
+  divRound,
   fromScaled,
   lineCost,
   MONEY_SCALE,
   PRICE_SCALE,
   QTY_SCALE,
+  ratio,
   rescale,
   toScaled,
+  unitPrice,
 } from './decimal.js';
 import { cleanName, normalizeName } from './names.js';
 
@@ -49,6 +52,58 @@ describe('decimal', () => {
         MONEY_SCALE,
       ),
     ).toBe('30869.36');
+  });
+});
+
+describe('division helpers', () => {
+  it('divRound rounds half away from zero', () => {
+    expect(divRound(5n, 2n)).toBe(3n);
+    expect(divRound(4n, 3n)).toBe(1n);
+    expect(divRound(-5n, 2n)).toBe(-3n);
+    expect(divRound(7n, -2n)).toBe(-4n);
+    expect(() => divRound(1n, 0n)).toThrow();
+  });
+
+  it('computes a purchase unit price exactly', () => {
+    // $1.200.000 for 20 kg → $60.000/kg
+    expect(
+      fromScaled(
+        unitPrice(toScaled('1200000', MONEY_SCALE), toScaled('20', QTY_SCALE)),
+        PRICE_SCALE,
+      ),
+    ).toBe('60000.0000');
+    // $100 for 3 kg → 33.3333…
+    expect(
+      fromScaled(
+        unitPrice(toScaled('100', MONEY_SCALE), toScaled('3', QTY_SCALE)),
+        PRICE_SCALE,
+      ),
+    ).toBe('33.3333');
+  });
+
+  it('computes a margin percentage', () => {
+    // utilidad 250.000 / ingresos 1.000.000 → 25 %
+    expect(
+      fromScaled(
+        ratio(
+          toScaled('250000', MONEY_SCALE) * 100n,
+          toScaled('1000000', MONEY_SCALE),
+          4,
+        ),
+        4,
+      ),
+    ).toBe('25.0000');
+    // negative margin
+    expect(
+      fromScaled(
+        ratio(
+          toScaled('-1', MONEY_SCALE) * 100n,
+          toScaled('3', MONEY_SCALE),
+          4,
+        ),
+        4,
+      ),
+    ).toBe('-33.3333');
   });
 });
 

@@ -267,7 +267,7 @@ describe('Production cycles (e2e)', () => {
     });
   });
 
-  describe('close (HU-12 stub)', () => {
+  describe('close (HU-12)', () => {
     const close = (token: string, id: string, body: object = {}) =>
       request(server).patch(`/cycles/${id}/close`).set(auth(token)).send(body);
 
@@ -301,7 +301,7 @@ describe('Production cycles (e2e)', () => {
       );
     });
 
-    it('closes with the stub: status + harvest date, financials pending', async () => {
+    it('closes with status, harvest date and its financial snapshot', async () => {
       const res = await close(s.tokenA, s.cycleA1, {
         fechaCosecha: '2026-08-30',
       });
@@ -310,11 +310,12 @@ describe('Production cycles (e2e)', () => {
         id: s.cycleA1,
         status: 'CERRADO',
         fechaCosecha: '2026-08-30',
-        totalIngresos: null,
-        totalEgresos: null,
-        utilidadNeta: null,
+        // No transactions or consumption: zero totals, margin undefined.
+        totalIngresos: 0,
+        totalEgresos: 0,
+        utilidadNeta: 0,
         margen: null,
-        financialsPending: true,
+        financialsPending: false,
       });
     });
 
@@ -346,14 +347,15 @@ describe('Production cycles (e2e)', () => {
       ).toBe(404);
     });
 
-    it('lists closed cycles with the pending flag and filters on status', async () => {
+    it('lists closed cycles with their snapshot and filters on status', async () => {
       const res = await request(server)
         .get('/cycles?status=CERRADO&sortBy=fechaCosecha&order=asc')
         .set(auth(s.tokenA));
       expect(res.body.data).toHaveLength(2);
       expect(
         res.body.data.every(
-          (c: { financialsPending: boolean }) => c.financialsPending,
+          (c: { financialsPending: boolean; totalIngresos: number | null }) =>
+            !c.financialsPending && c.totalIngresos === 0,
         ),
       ).toBe(true);
     });

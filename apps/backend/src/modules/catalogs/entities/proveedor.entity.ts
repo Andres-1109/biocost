@@ -6,6 +6,9 @@ import { CatalogEntity } from '../catalog.entity.js';
  * catalog is reused, INSTRUCTIONS.md 4.3 and 4.7).
  */
 @Entity('proveedores')
+// GIN trigram index created by hand in a migration (TypeORM can't express
+// gin_trgm_ops); declared here only so schema generation leaves it alone.
+@Index('IDX_proveedores_nombre_trgm', { synchronize: false })
 @Index(['companyId', 'nombreNormalizado'], { unique: true })
 export class Proveedor extends CatalogEntity {
   @Column({ type: 'varchar', length: 120, nullable: true })

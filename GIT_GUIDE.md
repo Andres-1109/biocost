@@ -394,6 +394,84 @@ git push origin --delete feat/stage-6-providers-catalogs-inventory
 git branch -d feat/stage-6-providers-catalogs-inventory
 ```
 
+## Stage 7 — Transactions, Fish Stock Wiring & Cycle Closing (HU-12, HU-14 to HU-18, HU-20)
+
+### Branch (from develop)
+```
+git checkout develop
+git pull origin develop
+git checkout -b feat/stage-7-transactions-cycle-closing
+```
+
+### Commits
+```
+git add apps/backend/src/modules/transactions/entities apps/backend/src/modules/inventory/entities/lote-inventario.entity.ts apps/backend/src/modules/catalogs/entities apps/backend/src/modules/inventory/entities/insumo.entity.ts apps/backend/src/database/migrations
+git commit -m "feat: add Transaction entity with category-specific fields and offline sync fields"
+
+# Purchases, alevinos/venta, labor/maintenance, invoices and admin-only
+# edit/delete all live in the same service and rules table.
+git add apps/backend/src/common/utils apps/backend/src/modules/transactions apps/backend/src/modules/inventory/inventory.service.ts apps/backend/src/app.module.ts
+git commit -m "feat: implement transactions with per-category side effects, invoices, and admin-only edit/delete with reversal"
+
+git add apps/backend/src/modules/cycles
+git commit -m "feat: finalize cycle closing with FIFO-costed financial snapshot"
+
+git add apps/backend/src/modules/catalogs
+git commit -m "feat: complete especie and tipo servicio price-history endpoints"
+
+git add apps/backend/test
+git commit -m "test: add transactions and cycle closing e2e suite"
+
+git add "apps/frontend/src/app/(app)/transactions" apps/frontend/src/lib/transactions
+git commit -m "feat: add dynamic transaction form and list with filters and admin-only edit/delete"
+
+git add apps/frontend
+git commit -m "feat: wire finalized financial snapshot into close-cycle screen"
+
+git add GIT_GUIDE.md
+git commit -m "docs: update git guide for stage 7"
+```
+
+### Verification (done before merging)
+- Backend e2e on `biocost_test` (29 new, 110 total) + unit (53):
+  - Insumo purchases: lot + stock, `cycleId` always NULL (API refuses a
+    cycle; a DB CHECK rejects one even through raw SQL).
+  - Alevinos +fish, venta −fish (fish count always required), oversell
+    refused with stock untouched; closed cycles refuse new transactions.
+  - Labor/maintenance need a tipo de servicio of the right category,
+    proveedor and cantidad; plain categories reject extra fields.
+  - Invoice: only INVOICE keys issued to the company; the response carries a
+    signed URL, the DB only the key.
+  - Edit/delete admin-only (operators 403 even on their own); untouched
+    purchase lots are replaced exactly, consumed ones refuse quantity/amount/
+    date changes and deletion (supplier/notes still editable); fish deltas are
+    netted (1000→1200 after 900 sold adds 200) and never go negative;
+    soft delete + audit trail; closed-cycle transactions are frozen.
+  - Listing filters, operator-without-dashboard sees only their own,
+    company isolation, offline UUID idempotency (incl. concurrent).
+  - Closing snapshot: ingresos, egresos = direct cycle egresos + FIFO
+    consumption cost (raw purchases never included), utilidad, margen
+    (null with no ingresos).
+- Real Chrome run, nothing mocked: dynamic form per category, inline
+  insumo/proveedor/especie/tipo creation, invoice upload to B2, oversell
+  message, filters, edit refusal message, delete, operator view, close-cycle
+  snapshot, cycle detail result, price histories.
+
+### Push
+```
+git push -u origin feat/stage-7-transactions-cycle-closing
+```
+
+### Merge into develop, then delete the branch
+```
+gh pr create --base develop --head feat/stage-7-transactions-cycle-closing
+gh pr merge --merge
+git checkout develop
+git pull origin develop
+git push origin --delete feat/stage-7-transactions-cycle-closing
+git branch -d feat/stage-7-transactions-cycle-closing
+```
+
 ## Final release — develop → main
 Only after Stage 12, with everything tested:
 ```

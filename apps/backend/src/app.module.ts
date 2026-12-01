@@ -16,6 +16,7 @@ import { FishStockModule } from './modules/fish-stock/fish-stock.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { InventoryModule } from './modules/inventory/inventory.module.js';
 import { MembershipsModule } from './modules/memberships/memberships.module.js';
+import { TransactionsModule } from './modules/transactions/transactions.module.js';
 
 @Module({
   imports: [
@@ -39,6 +40,7 @@ import { MembershipsModule } from './modules/memberships/memberships.module.js';
     CatalogsModule,
     InventoryModule,
     FishStockModule,
+    TransactionsModule,
     HealthModule,
   ],
 })
