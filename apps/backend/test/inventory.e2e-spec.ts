@@ -382,15 +382,15 @@ describe('Catalogs, inventory & fish stock (e2e)', () => {
       );
     });
 
-    it('price history for especies / tipos de servicio is explicitly pending until Stage 7', async () => {
+    it('price history for especies / tipos de servicio is empty without transactions', async () => {
       const esp = await api(s.tokenA).get(
         `/especies/${s.especie}/price-history`,
       );
-      expect(esp.body.data).toMatchObject({ available: false, entries: [] });
+      expect(esp.body.data).toMatchObject({ available: true, entries: [] });
       const tipo = await api(s.tokenA).get(
         `/tipos-servicio/${s.tipo}/price-history`,
       );
-      expect(tipo.body.data.available).toBe(false);
+      expect(tipo.body.data).toMatchObject({ available: true, entries: [] });
       expect(
         (await api(s.tokenOp).get(`/especies/${s.especie}/price-history`))
           .status,
