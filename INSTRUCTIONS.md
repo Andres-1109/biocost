@@ -123,7 +123,7 @@ Core insight: a `User` can belong to **multiple companies** with **different rol
 - **ExistenciaPez** (live fish stock per cycle + species) — id, cycleId, especieId, cantidadActual, createdAt, updatedAt
 - **PerdidaPez** (mortality/loss — non-financial, decrements fish stock) — id, cycleId, especieId, cantidad, motivo, fecha, registradoPorUserId, createdAt
 - **TipoServicio** (grouping catalog for labor/maintenance "tipos", e.g. "Apretar malla", "Cambio de aceite del motor") — id, companyId, nombre, categoriaPadre (`MANO_DE_OBRA` | `MANTENIMIENTO`), isActive (soft delete), createdAt, updatedAt
-- **AuditLog** — id, userId, action (`CREATE` | `UPDATE` | `DELETE` | `ADJUST`), entityName, entityId, previousValue (jsonb, nullable), newValue (jsonb, nullable), timestamp
+- **AuditLog** — id, userId, **companyId** (added in Stage 10 — required for company-scoped filtering of the audit log; every write site must set it, and historical rows are backfilled from the audited entity), action (`CREATE` | `UPDATE` | `DELETE` | `ADJUST`), entityName, entityId, previousValue (jsonb, nullable), newValue (jsonb, nullable), timestamp
 - **LoginAttempt** — id, email, timestamp, success (boolean) — backs Postgres-based rate limiting (see Section 5)
 - **RefreshToken** — id, userId, tokenHash, expiresAt, revokedAt (nullable), createdAt
 
@@ -317,7 +317,7 @@ No formal rubric mandates a coverage percentage, but write tests anyway for a pr
 - Offline sync idempotency (same `offlineUuid` submitted twice does not duplicate).
 - Rate limiting logic (5 failed logins blocks the 6th attempt).
 
-Use Jest + ts-jest (backend), and keep tests next to the file they test (`*.spec.ts`).
+Use **Vitest** (backend) — switched from the originally-planned Jest/ts-jest because the project has used Vitest consistently since Stage 1; its API matches Jest's closely, and running two test runners side by side would add nothing. Keep tests next to the file they test (`*.spec.ts`).
 
 ---
 
