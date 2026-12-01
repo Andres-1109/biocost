@@ -12,7 +12,7 @@ export default async function globalSetup() {
   } catch {
     // CI provides the environment directly.
   }
-  const env = { ...process.env, ...E2E_ENV };
+  const env: NodeJS.ProcessEnv = { ...process.env, ...E2E_ENV };
 
   const admin = new Client({
     host: env.DB_HOST,
