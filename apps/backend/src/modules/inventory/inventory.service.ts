@@ -201,6 +201,58 @@ export class InventoryService {
     return lote;
   }
 
+  /** The lot a purchase transaction opened, if any. */
+  lotForTransaction(
+    manager: EntityManager,
+    transactionId: string,
+  ): Promise<LoteInventario | null> {
+    return manager.getRepository(LoteInventario).findOne({
+      where: { transactionId },
+      lock: { mode: 'pessimistic_write' },
+    });
+  }
+
+  /**
+   * Undoes a purchase lot when its transaction is deleted or its quantity,
+   * amount, insumo or date change (INSTRUCTIONS.md 4.2). Only possible while
+   * nothing has been consumed from it: once FIFO drew from the lot, past
+   * consumptions are costed at its price and must not change under them.
+   */
+  async removePurchaseLot(
+    manager: EntityManager,
+    transactionId: string,
+  ): Promise<void> {
+    const lot = await this.lotForTransaction(manager, transactionId);
+    if (!lot) return;
+
+    const comprada = qty(lot.cantidadComprada);
+    const restante = qty(lot.cantidadRestante);
+    if (restante !== comprada) {
+      const insumo = await manager
+        .getRepository(Insumo)
+        .findOneByOrFail({ id: lot.insumoId });
+      throw new ConflictException(
+        `Ya se consumieron ${qtyText(comprada - restante)} de los ${qtyText(comprada)} ${insumo.unidadMedidaDefault} de esta compra de «${insumo.nombre}»: no se puede eliminar ni cambiar su cantidad, monto, insumo o fecha. Sí puedes cambiar el proveedor, la descripción o la factura.`,
+      );
+    }
+
+    const inventario = await this.lockInventario(manager, lot.insumoId);
+    inventario.stock = qtyText(qty(inventario.stock) - comprada);
+    await manager.getRepository(Inventario).save(inventario);
+    await manager.getRepository(LoteInventario).delete(lot.id);
+  }
+
+  /** Keeps the lot's supplier in sync with an edited purchase. */
+  async setLotProveedor(
+    manager: EntityManager,
+    transactionId: string,
+    proveedorId: string,
+  ): Promise<void> {
+    await manager
+      .getRepository(LoteInventario)
+      .update({ transactionId }, { proveedorId });
+  }
+
   // --- FIFO consumption (HU-22) -------------------------------------------
 
   async consume(
