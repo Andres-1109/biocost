@@ -2,6 +2,8 @@ import { Suspense } from "react";
 import { RequireAuth } from "@/components/auth/route-guards";
 import { FishSpinner } from "@/components/brand/fish-spinner";
 import { AppHeader } from "@/components/layout/app-header";
+import { OfflineBanner } from "@/components/pwa/offline-banner";
+import { SyncManager } from "@/components/pwa/sync-manager";
 
 /**
  * Every authenticated screen (Stage 4 onward) lives inside this layout.
@@ -19,6 +21,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     >
       <RequireAuth>
         <AppHeader />
+        <OfflineBanner />
+        <SyncManager />
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">
           {children}
         </main>
