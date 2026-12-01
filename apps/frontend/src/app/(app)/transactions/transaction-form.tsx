@@ -2,8 +2,11 @@
 
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import axios from "axios";
+import { CloudOff } from "lucide-react";
 import { toast } from "sonner";
 import { CatalogCombobox } from "@/components/catalogs/catalog-combobox";
+import { useQueueOwner } from "@/components/pwa/sync-manager";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -37,6 +40,9 @@ import { cyclesApi } from "@/lib/cycles/api";
 import { formatMoney, today } from "@/lib/cycles/format";
 import { getErrorMessage } from "@/lib/http-client";
 import { INVENTORY_QUERY_KEY } from "@/lib/inventory/api";
+import { useConnectivity } from "@/lib/offline/connectivity";
+import { enqueueTransaction } from "@/lib/offline/queue";
+import { requestSync } from "@/lib/offline/sync";
 import {
   TRANSACTIONS_QUERY_KEY,
   transactionsApi,
@@ -144,6 +150,11 @@ export function TransactionForm({
   const [quickInsumo, setQuickInsumo] = useState<QuickCreateRequest | null>(
     null,
   );
+  // Offline (HU-29): creates go to the local queue; edits need the server.
+  const { offline } = useConnectivity();
+  const owner = useQueueOwner();
+  // Idempotency key for this submission, online or queued (HU-30).
+  const [offlineUuid] = useState(() => crypto.randomUUID());
 
   const config = values.categoria ? CATEGORIES[values.categoria] : null;
   const set = <K extends keyof Values>(key: K, value: Values[K]) =>
@@ -234,12 +245,47 @@ export function TransactionForm({
     return b;
   }
 
+  /** Stores the transaction in the offline queue (IndexedDB). */
+  async function enqueue() {
+    const payload = body() as Parameters<typeof enqueueTransaction>[2];
+    await enqueueTransaction(owner!, offlineUuid, payload, {
+      cycleName:
+        cycleItems.find((c) => c.value === payload.cycleId)?.label ?? null,
+      detalle:
+        values.insumo?.nombre ??
+        values.especie?.nombre ??
+        values.tipoServicio?.nombre ??
+        null,
+    });
+    return null;
+  }
+
   const mutation = useMutation({
-    mutationFn: () =>
-      editing
-        ? transactionsApi.update(transaction.id, body())
-        : transactionsApi.create(body()),
+    mutationFn: async () => {
+      if (editing) return transactionsApi.update(transaction.id, body());
+      if (offline) return enqueue();
+      try {
+        // The same key the queue would use: if the response is lost and the
+        // queue resends, the server returns this one instead of duplicating.
+        return await transactionsApi.create({ ...body(), offlineUuid });
+      } catch (error) {
+        if (axios.isAxiosError(error) && !error.response) {
+          const queued = await enqueue();
+          void requestSync(owner!);
+          return queued;
+        }
+        throw error;
+      }
+    },
     onSuccess: (saved) => {
+      if (!saved) {
+        toast.success("Guardada sin conexión", {
+          description:
+            "Se sincronizará sola cuando vuelva la conexión. La ves en Transacciones como pendiente.",
+        });
+        onDone();
+        return;
+      }
       toast.success(
         editing
           ? "Transacción actualizada"
@@ -280,6 +326,17 @@ export function TransactionForm({
             "Elige la categoría para ver los datos que necesita."}
         </DialogDescription>
       </DialogHeader>
+
+      {offline ? (
+        <Alert role="status">
+          <CloudOff />
+          <AlertDescription>
+            {editing
+              ? "Sin conexión: editar transacciones requiere conexión."
+              : "Sin conexión: se guardará en este dispositivo y se sincronizará sola. Las facturas y los productos nuevos se agregan con conexión."}
+          </AlertDescription>
+        </Alert>
+      ) : null}
 
       {serverError ? (
         <Alert variant="destructive" role="alert">
@@ -376,14 +433,17 @@ export function TransactionForm({
               describe={(i) => i.unidadMedidaDefault}
               placeholder="Busca el producto…"
               invalid={!!errors.insumo}
-              onCreate={(nombre) =>
-                new Promise((resolve) =>
-                  setQuickInsumo({
-                    nombre,
-                    categoria: config.insumoCategoria!,
-                    resolve,
-                  }),
-                )
+              onCreate={
+                offline
+                  ? undefined
+                  : (nombre) =>
+                      new Promise((resolve) =>
+                        setQuickInsumo({
+                          nombre,
+                          categoria: config.insumoCategoria!,
+                          resolve,
+                        }),
+                      )
               }
             />
             {errors.insumo ? (
@@ -403,11 +463,14 @@ export function TransactionForm({
               params={{ categoriaPadre: config.tipoServicioCategoria! }}
               placeholder="Ej.: apretar malla, cambio de aceite…"
               invalid={!!errors.tipoServicio}
-              onCreate={(nombre) =>
-                catalogApi<TipoServicio>("tipos-servicio").create({
-                  nombre,
-                  categoriaPadre: config.tipoServicioCategoria!,
-                })
+              onCreate={
+                offline
+                  ? undefined
+                  : (nombre) =>
+                      catalogApi<TipoServicio>("tipos-servicio").create({
+                        nombre,
+                        categoriaPadre: config.tipoServicioCategoria!,
+                      })
               }
             />
             {errors.tipoServicio ? (
@@ -426,8 +489,11 @@ export function TransactionForm({
               onChange={(e) => set("especie", e)}
               placeholder="Ej.: Mojarra roja"
               invalid={!!errors.especie}
-              onCreate={(nombre) =>
-                catalogApi<Especie>("especies").create({ nombre })
+              onCreate={
+                offline
+                  ? undefined
+                  : (nombre) =>
+                      catalogApi<Especie>("especies").create({ nombre })
               }
             />
             {errors.especie ? (
@@ -450,8 +516,11 @@ export function TransactionForm({
               onChange={(p) => set("proveedor", p)}
               placeholder="Busca el proveedor…"
               invalid={!!errors.proveedor}
-              onCreate={(nombre) =>
-                catalogApi<Proveedor>("proveedores").create({ nombre })
+              onCreate={
+                offline
+                  ? undefined
+                  : (nombre) =>
+                      catalogApi<Proveedor>("proveedores").create({ nombre })
               }
             />
             {errors.proveedor ? (
@@ -572,7 +641,7 @@ export function TransactionForm({
                   : (factura?.previewUrl ?? null)
               }
               onChange={setFactura}
-              disabled={mutation.isPending}
+              disabled={mutation.isPending || offline}
             />
           </>
         ) : null}
@@ -582,12 +651,17 @@ export function TransactionForm({
         <Button type="button" variant="outline" onClick={onDone}>
           Cancelar
         </Button>
-        <Button type="submit" disabled={mutation.isPending || !config}>
+        <Button
+          type="submit"
+          disabled={mutation.isPending || !config || (editing && offline)}
+        >
           {mutation.isPending
             ? "Guardando…"
             : editing
               ? "Guardar cambios"
-              : "Registrar"}
+              : offline
+                ? "Guardar sin conexión"
+                : "Registrar"}
         </Button>
       </DialogFooter>
 
