@@ -1,5 +1,6 @@
 import { Global, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { AuditLogController } from './audit-log.controller.js';
 import { AuditLogService } from './audit-log.service.js';
 import { AuditLog } from './entities/audit-log.entity.js';
 
@@ -8,6 +9,7 @@ import { AuditLog } from './entities/audit-log.entity.js';
 @Global()
 @Module({
   imports: [TypeOrmModule.forFeature([AuditLog])],
+  controllers: [AuditLogController],
   providers: [AuditLogService],
   exports: [AuditLogService],
 })

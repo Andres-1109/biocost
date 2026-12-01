@@ -361,6 +361,7 @@ export class InventoryService {
       await this.audit.log(
         {
           userId: actor.userId,
+          companyId: actor.companyId,
           action: AuditAction.CREATE,
           entityName: 'ConsumoInventario',
           entityId: consumo.id,
@@ -460,6 +461,7 @@ export class InventoryService {
       await this.audit.log(
         {
           userId: actor.userId,
+          companyId: actor.companyId,
           action: AuditAction.ADJUST,
           entityName: 'Inventario',
           entityId: inventario.id,

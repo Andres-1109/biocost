@@ -224,6 +224,7 @@ export class CyclesService {
       await this.audit.log(
         {
           userId: actor.userId,
+          companyId: actor.companyId,
           action: AuditAction.UPDATE,
           entityName: ENTITY,
           entityId: saved.id,
@@ -342,6 +343,7 @@ export class CyclesService {
     return this.audit.log(
       {
         userId: actor.userId,
+        companyId: actor.companyId,
         action,
         entityName: ENTITY,
         entityId: cycle.id,

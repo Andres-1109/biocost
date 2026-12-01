@@ -22,9 +22,17 @@ export enum AuditAction {
 @Index(['entityName', 'entityId'])
 @Index(['userId'])
 @Index(['timestamp'])
+@Index(['companyId', 'timestamp'])
 export class AuditLog {
   @PrimaryGeneratedColumn('uuid')
   id: string;
+
+  /**
+   * Tenant the change belongs to, so an admin only ever reads their own
+   * company's trail (HU-32). No FK, like userId: the trail outlives data.
+   */
+  @Column({ type: 'uuid', nullable: true })
+  companyId: string | null;
 
   // Nullable only for system-initiated changes (e.g. seed scripts).
   @Column({ type: 'uuid', nullable: true })
