@@ -37,6 +37,7 @@ const NAV = [
   { href: "/inventory", label: "Inventario" },
   { href: "/catalogs", label: "Catálogos" },
   { href: "/operators", label: "Operadores", adminOnly: true },
+  { href: "/audit", label: "Auditoría", adminOnly: true },
 ];
 
 export function AppHeader() {
