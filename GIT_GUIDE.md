@@ -472,6 +472,73 @@ git push origin --delete feat/stage-7-transactions-cycle-closing
 git branch -d feat/stage-7-transactions-cycle-closing
 ```
 
+## Stage 8 — Dashboard & Reports (HU-24, HU-25, HU-26)
+
+### Branch (from develop)
+```
+git checkout develop
+git pull origin develop
+git checkout -b feat/stage-8-dashboard-reports
+```
+
+### Commits
+```
+# KPIs + chart series share one endpoint and one set of filters. The
+# response interceptor lets StreamableFile (exports) through unwrapped.
+git add apps/backend/package.json package-lock.json apps/backend/src/app.module.ts apps/backend/src/common/interceptors/response.interceptor.ts apps/backend/src/modules/dashboard/dto apps/backend/src/modules/dashboard/dashboard.service.ts apps/backend/src/modules/dashboard/dashboard.controller.ts apps/backend/src/modules/dashboard/dashboard.module.ts apps/backend/src/modules/dashboard/reports.service.ts apps/backend/test/dashboard.e2e-spec.ts
+git commit -m "feat: add dashboard KPI calculation endpoint"
+
+git add apps/frontend/package.json apps/frontend/src/components/dashboard/charts.tsx apps/frontend/src/lib/dashboard
+git commit -m "feat: add dashboard charts for income, expenses, and profit trend"
+
+git add apps/backend/src/modules/dashboard/exports/cycle-pdf.ts
+git commit -m "feat: add PDF export with company letterhead"
+
+git add apps/backend/src/modules/dashboard/exports/cycle-excel.ts
+git commit -m "feat: add Excel export with transaction detail"
+
+git add apps/frontend/src/components/dashboard/export-buttons.tsx "apps/frontend/src/app/(app)/dashboard/page.tsx" "apps/frontend/src/app/(app)/cycles/[id]/page.tsx"
+git commit -m "feat: add dashboard KPI cards and export buttons"
+
+git add GIT_GUIDE.md
+git commit -m "docs: update git guide for stage 8"
+```
+
+### Verification (done before merging)
+- Backend e2e on `biocost_test` (10 new, 120 total) + unit (53), against a
+  hand-computed dataset (two insumo purchases that must never count):
+  - KPIs for active cycles: ingresos, egresos (direct + FIFO consumption),
+    utilidad, margen, kg sold, costo/kg, fish sold — exact to the cent.
+  - `scope=TODOS` adds closed cycles; purchases never leak into egresos.
+  - Monthly series with running totals and a gap-free month axis; egresos
+    by category including the FIFO consumption bucket; cost per cycle.
+  - Cycle and date filters; empty range → zeros and null margen/costo-kg;
+    invalid range or scope → 400.
+  - Live KPIs of a cycle equal its closing snapshot exactly.
+  - Access: operator without `puedeVerDashboard` → 403 (KPIs and exports),
+    with it → 200; another company → 404 / zeros.
+  - Excel read back with exceljs (sheets, rows, net amounts, FIFO cost,
+    company data); PDF header/EOF and the B2 logo embedded as an image.
+- Real Chrome run, nothing mocked: KPI cards match the hand math, bar/line/
+  pie render with tooltips, date and cycle filters re-scope KPIs and charts,
+  PDF and Excel downloaded and opened, export from the cycle detail, mobile
+  without horizontal scroll, operator without access sees the lock message.
+
+### Push
+```
+git push -u origin feat/stage-8-dashboard-reports
+```
+
+### Merge into develop, then delete the branch
+```
+gh pr create --base develop --head feat/stage-8-dashboard-reports
+gh pr merge --merge
+git checkout develop
+git pull origin develop
+git push origin --delete feat/stage-8-dashboard-reports
+git branch -d feat/stage-8-dashboard-reports
+```
+
 ## Final release — develop → main
 Only after Stage 12, with everything tested:
 ```

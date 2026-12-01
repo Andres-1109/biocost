@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Fish } from "lucide-react";
+import { useAuth } from "@/components/auth/auth-provider";
 import { EmptyState } from "@/components/brand/empty-state";
+import { ExportButtons } from "@/components/dashboard/export-buttons";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -56,6 +58,10 @@ export default function CycleDetailPage() {
   });
 
   const active = cycle.data?.status === "ACTIVO";
+  // Reports are financial: same rule as the dashboard (HU-08).
+  const { membership } = useAuth();
+  const canExport =
+    membership?.role === "ADMIN" || (membership?.puedeVerDashboard ?? false);
 
   return (
     <div className="space-y-6">
@@ -84,6 +90,11 @@ export default function CycleDetailPage() {
                 ? ` · cosechado el ${formatDate(cycle.data.fechaCosecha)}`
                 : ""}
             </span>
+            {canExport ? (
+              <div className="ml-auto">
+                <ExportButtons cycleId={id} cycleName={cycle.data.name} />
+              </div>
+            ) : null}
           </div>
         ) : null}
       </DataBoundary>
