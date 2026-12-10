@@ -875,9 +875,53 @@ git push origin --delete feat/stage-12-final-polish
 git branch -d feat/stage-12-final-polish
 ```
 
-## Final release — develop → main
-Only after Stage 12, with everything tested:
+## Final release — develop → main (done 2026-12-09)
+Only after Stage 12, with everything tested. `main` did not exist yet on the
+remote, so it was created from `develop` at this step.
+
+### Verification (done on develop before the merge)
 ```
+docker compose --env-file apps/backend/.env up -d   # Postgres on 5433
+npm test -w backend            # unit: 15 files, 133/133 passed
+npm run test:e2e -w backend    # e2e: 8 files, 128/128 passed
+npm run lint --workspaces      # backend + frontend: clean
+npm run build --workspaces     # backend + frontend: ok
+```
+The frontend has no automated test suite; lint and the production build
+(`next build` + service worker) are its checks.
+
+### Merge
+```
+git checkout develop
+git pull origin develop
+git checkout -b main        # first time only; afterwards: git checkout main && git pull origin main
+git merge develop
+git push -u origin main
+```
+
+### Make main the default branch
+GitHub had made `develop` the default branch, because it was pushed first.
+```
+gh repo edit Andres-1109/biocost --default-branch main
+gh repo view Andres-1109/biocost --json defaultBranchRef -q .defaultBranchRef.name   # → main
+```
+
+### Keep develop
+`develop` stays on the remote as the integration branch for later work.
+Do not delete it. Future changes keep the same flow: feature branch →
+PR into `develop` → merge `develop` into `main` for each release.
+```
+git ls-remote --heads origin   # develop and main point to the same commit
+```
+
+### Sync this guide update
+This guide update was committed on `develop` and then merged into `main`,
+so the two branches stay identical:
+```
+git checkout develop
+git add GIT_GUIDE.md
+git commit -m "docs: record final release to main in git guide"
+git push origin develop
 git checkout main
 git pull origin main
 git merge develop
