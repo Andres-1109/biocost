@@ -927,3 +927,53 @@ git pull origin main
 git merge develop
 git push origin main
 ```
+
+## Post-release — Register insumo consumption from the cycle detail
+
+The FIFO consumption endpoint existed since Stage 6, but no screen called it:
+a real user had no way to register feed or chemicals used by a cycle.
+
+### Branch (from develop)
+```
+git checkout develop
+git pull origin develop
+git checkout -b feat/cycle-consumption-ui
+```
+
+### Commits
+```
+git add apps/backend
+git commit -m "feat(inventory): make consumption idempotent by offlineUuid"
+
+git add apps/frontend/src/lib/offline apps/frontend/src/components/pwa apps/frontend/src/app/(app)/transactions/offline-queue.tsx
+git commit -m "feat(offline): queue insumo consumptions alongside transactions"
+
+git add apps/frontend/src/lib/inventory "apps/frontend/src/app/(app)/cycles/[id]"
+git commit -m "feat(cycles): register consumption from the cycle detail"
+
+git add GIT_GUIDE.md
+git commit -m "docs: add cycle consumption UI to git guide"
+```
+
+### Verification (done before merging)
+- Backend: unit 133/133, e2e 129/129 (new: a resent `offlineUuid` returns the
+  original consumption and never draws the stock twice).
+- Frontend: lint, type-check and production build pass.
+- Against the local API: a consumption from the operator draws the stock
+  once, a queue resend returns the same record, and it is listed in the cycle.
+- New migration `AddConsumoOfflineUuid` runs on boot (Render applies it on
+  deploy).
+
+### Push and PR into develop
+```
+git push -u origin feat/cycle-consumption-ui
+gh pr create --base develop --head feat/cycle-consumption-ui
+```
+
+### Release to main (after testing and merging the PR)
+```
+git checkout main
+git pull origin main
+git merge develop
+git push origin main
+```
