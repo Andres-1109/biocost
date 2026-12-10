@@ -69,3 +69,12 @@ export interface Consumo {
   fecha: string;
   registradoPor: string | null;
 }
+
+export interface ConsumoResult {
+  consumo: Consumo;
+  stockResultante: number;
+  /** Stock ran out, went below its threshold, or had no purchase price. */
+  advertencias: { codigo: string; mensaje: string }[];
+  /** True when this offlineUuid had already been recorded (HU-30). */
+  replayed: boolean;
+}

@@ -1,10 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Fish } from "lucide-react";
+import { ArrowLeft, Fish, Plus } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-provider";
+import { useQueueOwner } from "@/components/pwa/sync-manager";
 import { EmptyState } from "@/components/brand/empty-state";
 import { ExportButtons } from "@/components/dashboard/export-buttons";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -12,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
+  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
@@ -30,7 +33,10 @@ import { httpClient, type ApiSuccess } from "@/lib/http-client";
 import { formatDate, formatMoney } from "@/lib/cycles/format";
 import type { Cycle } from "@/lib/cycles/types";
 import { fishQueryKey, fishStockApi } from "@/lib/inventory/api";
+import { isConsumo } from "@/lib/offline/db";
+import { useOwnerQueue } from "@/lib/offline/queue";
 import { FinancialSnapshot } from "../close-cycle-dialog";
+import { ConsumptionDialog } from "./consumption-dialog";
 import { MortalityForm } from "./mortality-form";
 
 /** Cycle detail: live fish stock (HU-36), mortality (HU-37), consumptions. */
@@ -58,6 +64,11 @@ export default function CycleDetailPage() {
   });
 
   const active = cycle.data?.status === "ACTIVO";
+  const [consuming, setConsuming] = useState(false);
+  // Consumptions registered offline for this cycle, not yet on the server.
+  const queued = (useOwnerQueue(useQueueOwner()) ?? [])
+    .filter(isConsumo)
+    .filter((item) => item.cycleId === id);
   // Reports are financial: same rule as the dashboard (HU-08).
   const { membership } = useAuth();
   const canExport =
@@ -257,8 +268,50 @@ export default function CycleDetailPage() {
             Costeado con el precio real de cada lote, del más antiguo al más
             reciente.
           </CardDescription>
+          {active && cycle.data ? (
+            <CardAction>
+              <Button size="sm" onClick={() => setConsuming(true)}>
+                <Plus data-icon="inline-start" />
+                Registrar consumo
+              </Button>
+            </CardAction>
+          ) : null}
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
+          {queued.length ? (
+            <ul className="divide-y rounded-md border" data-testid="queued-consumos">
+              {queued.map((item) => (
+                <li
+                  key={item.offlineUuid}
+                  className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm"
+                >
+                  <span>{formatDate(item.payload.fecha)}</span>
+                  <span className="font-medium">
+                    {item.display.insumoNombre}
+                  </span>
+                  <span className="tabular-nums">
+                    {item.payload.cantidad.toLocaleString("es-CO")}{" "}
+                    {item.display.unidad}
+                  </span>
+                  {item.status === "RECHAZADA" ? (
+                    <span className="flex flex-wrap items-center gap-2">
+                      <Badge variant="destructive">Rechazado</Badge>
+                      <span className="text-destructive">
+                        {item.rejectionReason}{" "}
+                        <Link href="/transactions" className="underline">
+                          Revisar
+                        </Link>
+                      </span>
+                    </span>
+                  ) : (
+                    <Badge variant="secondary">
+                      Pendiente de sincronizar
+                    </Badge>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : null}
           <DataBoundary
             isLoading={consumptions.isLoading}
             error={consumptions.error}
@@ -266,7 +319,9 @@ export default function CycleDetailPage() {
           >
             {consumptions.data?.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                Sin consumos registrados.
+                {active
+                  ? "Sin consumos registrados. Registra el alimento y los químicos que usa el ciclo para que su costo sea real."
+                  : "Sin consumos registrados."}
               </p>
             ) : (
               <Table>
@@ -306,6 +361,16 @@ export default function CycleDetailPage() {
           </DataBoundary>
         </CardContent>
       </Card>
+
+      {cycle.data ? (
+        <ConsumptionDialog
+          open={consuming}
+          onClose={() => setConsuming(false)}
+          cycleId={id}
+          cycleName={cycle.data.name}
+          fechaSiembra={cycle.data.fechaSiembra}
+        />
+      ) : null}
     </div>
   );
 }

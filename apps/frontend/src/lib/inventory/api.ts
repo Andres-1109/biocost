@@ -1,6 +1,7 @@
 import { httpClient, type ApiSuccess } from "@/lib/http-client";
 import type {
   Consumo,
+  ConsumoResult,
   FishStock,
   InventoryLevel,
   InventoryMovement,
@@ -47,6 +48,19 @@ export const fishStockApi = {
     ),
   consumptions: (cycleId: string) =>
     unwrap<Consumo[]>(httpClient.get(`/cycles/${cycleId}/consumo-insumo`)),
+  /** HU-22: FIFO-costed; `offlineUuid` makes a resend return the original. */
+  consume: (
+    cycleId: string,
+    body: {
+      insumoId: string;
+      cantidad: number;
+      fecha: string;
+      offlineUuid: string;
+    },
+  ) =>
+    unwrap<ConsumoResult>(
+      httpClient.post(`/cycles/${cycleId}/consumo-insumo`, body),
+    ),
 };
 
 export const INVENTORY_QUERY_KEY = ["inventory"];
