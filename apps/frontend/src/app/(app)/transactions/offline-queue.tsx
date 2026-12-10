@@ -24,10 +24,31 @@ import {
 } from "@/components/ui/card";
 import { formatDate, formatMoney } from "@/lib/cycles/format";
 import { useConnectivity } from "@/lib/offline/connectivity";
-import type { QueuedTransaction } from "@/lib/offline/db";
+import { isConsumo, type QueuedItem } from "@/lib/offline/db";
 import { discardQueued, useOwnerQueue } from "@/lib/offline/queue";
 import { retryNow } from "@/lib/offline/sync";
 import { CATEGORIES } from "@/lib/transactions/categories";
+
+/** What a queued item shows, whether it is a transaction or a consumption. */
+function describe(item: QueuedItem) {
+  if (isConsumo(item)) {
+    return {
+      label: "Consumo de insumo",
+      fecha: item.payload.fecha,
+      context: [item.display.cycleName, item.display.insumoNombre],
+      descripcion: null,
+      amount: `${item.payload.cantidad.toLocaleString("es-CO")} ${item.display.unidad}`,
+    };
+  }
+  const category = CATEGORIES[item.payload.categoria];
+  return {
+    label: category.label,
+    fecha: item.payload.fecha!,
+    context: [item.display.cycleName ?? "Inventario", item.display.detalle],
+    descripcion: item.payload.descripcion ?? null,
+    amount: `${category.type === "INGRESO" ? "+" : "−"}${formatMoney(item.payload.monto!)}`,
+  };
+}
 
 const time = new Intl.DateTimeFormat("es-CO", {
   timeStyle: "short",
@@ -43,7 +64,7 @@ export function OfflineQueue() {
   const owner = useQueueOwner();
   const queue = useOwnerQueue(owner);
   const { offline } = useConnectivity();
-  const [toDiscard, setToDiscard] = useState<QueuedTransaction | null>(null);
+  const [toDiscard, setToDiscard] = useState<QueuedItem | null>(null);
 
   if (!queue?.length) return null;
   const rejected = queue.some((i) => i.status === "RECHAZADA");
@@ -67,7 +88,7 @@ export function OfflineQueue() {
             on a phone without scrolling sideways. */}
         <ul className="divide-y">
           {queue.map((item) => {
-            const category = CATEGORIES[item.payload.categoria];
+            const view = describe(item);
             return (
               <li
                 key={item.offlineUuid}
@@ -76,22 +97,17 @@ export function OfflineQueue() {
               >
                 <div className="min-w-0 flex-1 space-y-1">
                   <p className="text-sm">
-                    <span className="font-medium">{category.label}</span>
+                    <span className="font-medium">{view.label}</span>
                     <span className="text-muted-foreground">
                       {" · "}
-                      {formatDate(item.payload.fecha!)}
+                      {formatDate(view.fecha)}
                       {" · "}
-                      {[
-                        item.display.cycleName ?? "Inventario",
-                        item.display.detalle,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
+                      {view.context.filter(Boolean).join(" · ")}
                     </span>
                   </p>
-                  {item.payload.descripcion ? (
+                  {view.descripcion ? (
                     <p className="text-xs text-muted-foreground">
-                      {item.payload.descripcion}
+                      {view.descripcion}
                     </p>
                   ) : null}
                   {item.status === "RECHAZADA" ? (
@@ -118,8 +134,7 @@ export function OfflineQueue() {
                 </div>
                 <div className="flex items-center gap-1">
                   <span className="mr-2 font-medium tabular-nums whitespace-nowrap">
-                    {category.type === "INGRESO" ? "+" : "−"}
-                    {formatMoney(item.payload.monto!)}
+                    {view.amount}
                   </span>
                   {item.status === "PENDIENTE" && owner && !offline ? (
                     <Button
@@ -156,12 +171,12 @@ export function OfflineQueue() {
           <AlertDialogHeader>
             <AlertDialogTitle>
               {toDiscard?.status === "RECHAZADA"
-                ? "¿Descartar la transacción rechazada?"
-                : "¿Eliminar la transacción sin sincronizar?"}
+                ? "¿Descartar el registro rechazado?"
+                : "¿Eliminar el registro sin sincronizar?"}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              Solo existe en este dispositivo: el servidor nunca la recibió, así
-              que eliminarla no afecta ningún registro.
+              Solo existe en este dispositivo: el servidor nunca lo recibió, así
+              que eliminarlo no afecta nada en el servidor.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
@@ -593,6 +594,45 @@ describe('Catalogs, inventory & fish stock (e2e)', () => {
       ]) {
         expect((await consume(body)).status).toBe(400);
       }
+    });
+
+    it('is idempotent by offlineUuid: a resend never draws the stock twice (HU-30)', async () => {
+      const ins = await api(s.tokenA).post('/insumos', {
+        nombre: 'Cal Agrícola Offline',
+        categoriaPadre: 'QUIMICO',
+        unidadMedidaDefault: 'kg',
+      });
+      const id = ins.body.data.id;
+      await addLot(id, '10', '2000', '2026-03-01');
+      const offlineUuid = randomUUID();
+      const body = { insumoId: id, cantidad: 3, offlineUuid };
+
+      const first = await consume(body, s.tokenOp);
+      expect(first.status).toBe(201);
+      expect(first.body.data.replayed).toBe(false);
+
+      // Lost response + queue resend, and two resends racing each other.
+      const again = [
+        await consume(body, s.tokenOp),
+        ...(await Promise.all([
+          consume(body, s.tokenOp),
+          consume(body, s.tokenOp),
+        ])),
+      ];
+      for (const res of again) {
+        expect(res.status).toBe(201);
+        expect(res.body.data.replayed).toBe(true);
+        expect(res.body.data.consumo.id).toBe(first.body.data.consumo.id);
+        expect(res.body.data.stockResultante).toBe(7);
+      }
+      expect(await stockOf(id)).toBe('7.000');
+      expect(await lotsOf(id)).toEqual([['2026-03-01', '7.000']]);
+
+      // The key belongs to that consumption: reusing it elsewhere is refused.
+      const other = await consume(body, s.tokenOp, s.closedCycle);
+      expect(other.status).toBe(409);
+      expect(other.body.message).toMatch(/otro ciclo/);
+      expect((await consume({ ...body, offlineUuid: 'x' })).status).toBe(400);
     });
 
     it('lists the cycle consumptions with who registered them', async () => {

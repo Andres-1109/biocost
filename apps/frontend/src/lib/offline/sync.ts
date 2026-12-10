@@ -1,6 +1,6 @@
 import axios from "axios";
 import { httpClient } from "@/lib/http-client";
-import { offlineDb, type QueuedTransaction } from "./db";
+import { isConsumo, offlineDb, type QueuedItem } from "./db";
 import { ownerQueue, type QueueOwner } from "./queue";
 
 /**
@@ -18,8 +18,8 @@ const WARM_UP_TIMEOUT_MS = 90_000;
 const WARM_UP_RETRY_MS = 15_000;
 
 export interface SyncResult {
-  synced: QueuedTransaction[];
-  rejected: QueuedTransaction[];
+  synced: QueuedItem[];
+  rejected: QueuedItem[];
   /** Session no longer valid: the user must sign in again to sync. */
   unauthorized: boolean;
 }
@@ -72,11 +72,14 @@ type Outcome = "synced" | "rejected" | "retry" | "unauthorized";
 /** HTTP statuses worth retrying: the request itself was fine. */
 const TRANSIENT = new Set([408, 425, 429]);
 
-async function sendOne(item: QueuedTransaction): Promise<Outcome> {
+async function sendOne(item: QueuedItem): Promise<Outcome> {
   try {
+    const [url, body] = isConsumo(item)
+      ? [`/cycles/${item.cycleId}/consumo-insumo`, item.payload]
+      : ["/transactions", item.payload];
     await httpClient.post(
-      "/transactions",
-      { ...item.payload, offlineUuid: item.offlineUuid },
+      url,
+      { ...body, offlineUuid: item.offlineUuid },
       { headers: { "X-Offline-Sync": "true" } },
     );
     await offlineDb.queue.delete(item.offlineUuid);

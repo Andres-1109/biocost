@@ -4,7 +4,13 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource, EntityManager, In, MoreThan } from 'typeorm';
+import {
+  DataSource,
+  EntityManager,
+  In,
+  MoreThan,
+  QueryFailedError,
+} from 'typeorm';
 import type { ActiveMembership } from '../../common/auth/auth.types.js';
 import { todayInAppTimeZone } from '../../common/utils/dates.js';
 import {
@@ -113,6 +119,13 @@ export interface PurchaseLotInput {
  * lot twice; consumption also takes a FOR SHARE lock on the cycle, so it
  * can't race a cycle close.
  */
+function isUniqueViolation(error: unknown): boolean {
+  return (
+    error instanceof QueryFailedError &&
+    (error.driverError as { code?: string }).code === '23505'
+  );
+}
+
 @Injectable()
 export class InventoryService {
   constructor(
@@ -255,6 +268,11 @@ export class InventoryService {
 
   // --- FIFO consumption (HU-22) -------------------------------------------
 
+  /**
+   * `offlineUuid` (HU-30): when it was already processed, the consumption
+   * recorded then is returned (`replayed: true`) and the stock is not drawn
+   * again — even if the cycle has been closed since.
+   */
   async consume(
     actor: Actor,
     cycleId: string,
@@ -263,7 +281,62 @@ export class InventoryService {
     consumo: ConsumoView;
     stockResultante: number;
     advertencias: InventoryWarning[];
+    replayed: boolean;
   }> {
+    if (dto.offlineUuid) {
+      const replay = await this.replayConsumo(actor, cycleId, dto.offlineUuid);
+      if (replay) return replay;
+    }
+    try {
+      return await this.recordConsumo(actor, cycleId, dto);
+    } catch (error) {
+      // Same offline UUID submitted twice at once: return the winner.
+      if (dto.offlineUuid && isUniqueViolation(error)) {
+        const replay = await this.replayConsumo(
+          actor,
+          cycleId,
+          dto.offlineUuid,
+        );
+        if (replay) return replay;
+      }
+      throw error;
+    }
+  }
+
+  private async replayConsumo(
+    actor: Actor,
+    cycleId: string,
+    offlineUuid: string,
+  ) {
+    const existing = await this.dataSource
+      .getRepository(ConsumoInventario)
+      .findOne({
+        where: { offlineUuid, insumo: { companyId: actor.companyId } },
+        relations: { insumo: true },
+      });
+    if (!existing) return null;
+    if (existing.cycleId !== cycleId) {
+      throw new ConflictException(
+        'Ese identificador ya se usó para un consumo de otro ciclo',
+      );
+    }
+    const inventario = await this.dataSource
+      .getRepository(Inventario)
+      .findOneBy({ insumoId: existing.insumoId });
+    const names = await this.userNames([existing.registradoPorUserId]);
+    return {
+      consumo: this.toConsumoView(
+        existing,
+        existing.insumo,
+        names.get(existing.registradoPorUserId) ?? null,
+      ),
+      stockResultante: Number(inventario?.stock ?? 0),
+      advertencias: [] as InventoryWarning[],
+      replayed: true,
+    };
+  }
+
+  private recordConsumo(actor: Actor, cycleId: string, dto: CreateConsumoDto) {
     return this.dataSource.transaction(async (manager) => {
       const cycle = await this.cycles.lockActiveForWrite(
         manager,
@@ -356,6 +429,7 @@ export class InventoryService {
         loteBreakdown: breakdown,
         registradoPorUserId: actor.userId,
         fecha,
+        offlineUuid: dto.offlineUuid ?? null,
       });
 
       await this.audit.log(
@@ -390,6 +464,7 @@ export class InventoryService {
         consumo: this.toConsumoView(consumo, insumo, null),
         stockResultante: Number(inventario.stock),
         advertencias,
+        replayed: false,
       };
     });
   }

@@ -127,6 +127,14 @@ export class CreateConsumoDto {
   @IsOptional()
   @Validate(IsoCalendarDate)
   fecha?: string;
+
+  /**
+   * Idempotency key (HU-30): a resend with the same key returns the
+   * consumption already recorded instead of drawing the stock again.
+   */
+  @IsOptional()
+  @IsUUID()
+  offlineUuid?: string;
 }
 
 /** HU-21: manual correction; never touches money. */
