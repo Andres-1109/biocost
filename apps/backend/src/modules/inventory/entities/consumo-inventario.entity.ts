@@ -30,6 +30,7 @@ export interface LoteDraw {
 @Entity('consumos_inventario')
 @Index(['cycleId'])
 @Index(['insumoId'])
+@Index(['offlineUuid'], { unique: true, where: '"offlineUuid" IS NOT NULL' })
 @Check(`"cantidad" > 0 AND "costoCalculado" >= 0`)
 export class ConsumoInventario {
   @PrimaryGeneratedColumn('uuid')
@@ -63,6 +64,10 @@ export class ConsumoInventario {
 
   @Column({ type: 'date' })
   fecha: string;
+
+  /** Client idempotency key (offline queue, HU-30); null when not sent. */
+  @Column({ type: 'uuid', nullable: true })
+  offlineUuid: string | null;
 
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
