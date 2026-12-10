@@ -44,8 +44,8 @@ export function SyncManager() {
       if (result.synced.length) {
         toast.success(
           result.synced.length === 1
-            ? "1 transacción sin conexión quedó sincronizada"
-            : `${result.synced.length} transacciones sin conexión quedaron sincronizadas`,
+            ? "1 registro sin conexión quedó sincronizado"
+            : `${result.synced.length} registros sin conexión quedaron sincronizados`,
         );
         void queryClient.invalidateQueries({
           queryKey: TRANSACTIONS_QUERY_KEY,
@@ -56,8 +56,8 @@ export function SyncManager() {
       if (result.rejected.length) {
         toast.error(
           result.rejected.length === 1
-            ? "El servidor rechazó 1 transacción registrada sin conexión"
-            : `El servidor rechazó ${result.rejected.length} transacciones registradas sin conexión`,
+            ? "El servidor rechazó 1 registro hecho sin conexión"
+            : `El servidor rechazó ${result.rejected.length} registros hechos sin conexión`,
           {
             description: "Revisa el motivo en Transacciones.",
             duration: 10_000,
@@ -67,7 +67,7 @@ export function SyncManager() {
       if (result.unauthorized) {
         toast.error("Tu sesión expiró", {
           description:
-            "Inicia sesión de nuevo para sincronizar las transacciones pendientes.",
+            "Inicia sesión de nuevo para sincronizar los registros pendientes.",
         });
       }
     });

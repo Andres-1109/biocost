@@ -30,8 +30,8 @@ export function OfflineBanner() {
   const rejected = queue.filter((i) => i.status === "RECHAZADA").length;
   const pendingText =
     pending === 1
-      ? "1 transacción pendiente de sincronizar"
-      : `${pending} transacciones pendientes de sincronizar`;
+      ? "1 registro pendiente de sincronizar"
+      : `${pending} registros pendientes de sincronizar`;
 
   if (offline || offlineSession) {
     return (
@@ -51,7 +51,7 @@ export function OfflineBanner() {
           <span className="text-amber-900/80">
             {pending
               ? `${pendingText}; se enviarán al volver la conexión.`
-              : "Las transacciones nuevas se guardan aquí y se sincronizan solas."}
+              : "Las transacciones y los consumos nuevos se guardan aquí y se sincronizan solos."}
           </span>
         </div>
       </div>
@@ -80,8 +80,8 @@ export function OfflineBanner() {
           <span className="inline-flex items-center gap-2">
             <TriangleAlert className="size-4" aria-hidden />
             {rejected === 1
-              ? "1 transacción fue rechazada al sincronizar."
-              : `${rejected} transacciones fueron rechazadas al sincronizar.`}
+              ? "1 registro fue rechazado al sincronizar."
+              : `${rejected} registros fueron rechazados al sincronizar.`}
             <Link href="/transactions" className="font-medium underline">
               Ver motivo
             </Link>

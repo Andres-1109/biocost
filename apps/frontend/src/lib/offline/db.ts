@@ -10,20 +10,14 @@ import type {
  */
 export type QueueStatus = "PENDIENTE" | "RECHAZADA";
 
-/** A transaction created offline, waiting in IndexedDB (HU-29). */
-export interface QueuedTransaction {
+/** Fields every queued item shares, whatever it creates. */
+interface QueuedBase {
   /** Client-generated idempotency key, sent as `offlineUuid` (HU-30). */
   offlineUuid: string;
   /** Owner: only this user, in this company, sees and syncs it. */
   userId: string;
   membershipId: string;
   companyId: string;
-  payload: TransactionInput & { categoria: TransactionCategory };
-  /** Names captured at creation, to list it without the network. */
-  display: {
-    cycleName: string | null;
-    detalle: string | null;
-  };
   status: QueueStatus;
   /** Why the server refused it (RECHAZADA), shown to its creator. */
   rejectionReason: string | null;
@@ -34,8 +28,35 @@ export interface QueuedTransaction {
   createdAt: string;
 }
 
+/**
+ * A transaction created offline, waiting in IndexedDB (HU-29). Items queued
+ * before consumptions could be queued have no `kind`: they are transactions.
+ */
+export interface QueuedTransaction extends QueuedBase {
+  kind?: "transaction";
+  payload: TransactionInput & { categoria: TransactionCategory };
+  /** Names captured at creation, to list it without the network. */
+  display: {
+    cycleName: string | null;
+    detalle: string | null;
+  };
+}
+
+/** An insumo consumption registered offline for a cycle (HU-22 + HU-29). */
+export interface QueuedConsumo extends QueuedBase {
+  kind: "consumo";
+  cycleId: string;
+  payload: { insumoId: string; cantidad: number; fecha: string };
+  display: { cycleName: string; insumoNombre: string; unidad: string };
+}
+
+export type QueuedItem = QueuedTransaction | QueuedConsumo;
+
+export const isConsumo = (item: QueuedItem): item is QueuedConsumo =>
+  item.kind === "consumo";
+
 export const offlineDb = new Dexie("biocost-offline") as Dexie & {
-  queue: EntityTable<QueuedTransaction, "offlineUuid">;
+  queue: EntityTable<QueuedItem, "offlineUuid">;
 };
 
 offlineDb.version(1).stores({
